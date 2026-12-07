@@ -6,7 +6,8 @@ $status = $_GET['status'] ?? '';
 $error_messages = [
     'email_invalido' => ['field' => 'email', 'msg' => 'Formato de correo no válido.'],
     'credenciales'   => ['field' => '', 'msg' => 'El correo o la contraseña no son correctos.'],
-    'campos_vacios'  => ['field' => '', 'msg' => 'Por favor, completa todos los campos.']
+    'campos_vacios'  => ['field' => '', 'msg' => 'Por favor, completa todos los campos.'],
+    'expirada'       => ['field' => '', 'msg' => 'Tu sesión se cerró por 30 minutos de inactividad. Inicia sesión de nuevo.']
 ];
 
 $server_error_field = $error_messages[$error]['field'] ?? '';
@@ -80,7 +81,7 @@ $server_error_msg   = $error_messages[$error]['msg'] ?? '';
                         <label for="password">Contraseña</label>
                         <div class="input-wrap">
                             <input id="password" name="password" type="password" autocomplete="current-password" required>
-                            <button type="button" class="toggle" data-target="password" aria-label="Mostrar contraseña">Mostrar</button>
+                            <button type="button" class="toggle" data-target="password" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button>
                         </div>
                         <p class="error" id="password-error" role="alert"></p>
                     </div>

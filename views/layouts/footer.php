@@ -1,42 +1,56 @@
 <?php
 // views/layouts/footer.php
-// Pie de página. Usa $base igual que el navbar.
+// Pie de página. Carga config/app.php por sí mismo para que funcione
+// también en login y registro, que no lo incluyen.
+
+require_once __DIR__ . '/../../config/app.php';
 
 $logueado = isset($_SESSION['user_id']);
-$base     = $logueado ? '../' : '../';
+$base     = app_base();
 
 $h = fn($texto) => htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
 
-$logoDestino = $logueado
-    ? 'views/users/dashboard.php'
-    : '../public/index.php';
+$logoDestino = $logueado ? 'views/users/dashboard.php' : 'public/index.php';
+
 if ($logueado) {
-    $enlaces = [
-        ['Inicio', '../users/dashboard.php'],
-        ['Movimientos',  '../transactions/index.php'],
-        ['Categorías',   '../categories/index.php'],
-        ['Rubros',       '../rubros/index.php'],
-        ['Presupuestos', '../presupuestos/index.php'],
-        ['Terminos de uso', '../legal/terms_of_use.php'],
-        ['Política de privacidad', '../legal/privacy_policies.php']
+    $navegacion = [
+        ['Inicio',       'views/users/dashboard.php'],
+        ['Movimientos',  'views/transactions/index.php'],
+        ['Categorías',   'views/categories/index.php'],
+        ['Rubros',       'views/rubros/index.php'],
+        ['Presupuestos', 'views/presupuestos/index.php'],
+    ];
+    $cuenta = [
+        ['Mi perfil', 'views/users/profile.php'],
     ];
 } else {
-    $enlaces = [
-        ['Inicio',         '../../public/index.php'],
-        ['Funciones',      '../../public/index.php#funciones'],
-        ['Cómo funciona',  '../../public/index.php#como-funciona'],
-        ['Equipo de desarrollo', '../../public/index.php#equipo'],
-        ['Crea tu cuenta',  '../../views/auth/register.php'],
-        ['Inicia sesión',  '../../views/auth/login.php'],
-        ['Terminos de uso', '../../views/legal/terms_of_use.php'],
-        ['Política de privacidad', '../../views/legal/privacy_policies.php']
+    $navegacion = [
+        ['Inicio',               'public/index.php'],
+        ['Funciones',            'public/index.php#funciones'],
+        ['Cómo funciona',        'public/index.php#como-funciona'],
+        ['Equipo de desarrollo', 'public/index.php#equipo'],
+    ];
+    $cuenta = [
+        ['Crea tu cuenta', 'views/auth/register.php'],
+        ['Inicia sesión',  'views/auth/login.php'],
     ];
 }
+
+$legal = [
+    ['Términos de uso',        'views/legal/terms_of_use.php'],
+    ['Política de privacidad', 'views/legal/privacy_policies.php'],
+];
+
+$columnas = [
+    'Navegación' => $navegacion,
+    'Cuenta'     => $cuenta,
+    'Legal'      => $legal,
+];
 ?>
 <footer class="site-footer on-dark">
     <div class="footer-inner">
         <div class="footer-brand">
-            <a class="brand-link brand-link-light" href="">
+            <a class="brand-link brand-link-light" href="<?= $h($base . $logoDestino) ?>">
                 <span class="brand-mark" aria-hidden="true">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                         <rect x="4" y="12" width="4" height="8" rx="1" fill="#fff" />
@@ -49,28 +63,34 @@ if ($logueado) {
             <p>Registra tus ingresos y gastos, reparte tu presupuesto entre categorías y sabe cuánto te queda.</p>
         </div>
 
-        <nav class="footer-col" aria-label="Enlaces del sitio">
-            <h2>Navegación</h2>
-            <ul>
-                <?php foreach ($enlaces as [$etiqueta, $ruta]): ?>
-                    <li><a href="<?= $h($ruta) ?>"><?= $h($etiqueta) ?></a></li>
-                <?php endforeach; ?>
-            </ul>
-        </nav>
-
-        <div class="footer-col">
-            <h2>Información</h2>
-            <ul class="footer-facts">
-                <li>Valores en pesos colombianos (COP)</li>
-                <li>Datos personales tratados según la Ley 1581 de 2012</li>
-                <li>Neiva, Huila</li>
-            </ul>
-        </div>
+        <?php foreach ($columnas as $titulo => $enlaces): ?>
+            <nav class="footer-col" aria-label="<?= $h($titulo) ?>">
+                <h2><?= $h($titulo) ?></h2>
+                <ul>
+                    <?php foreach ($enlaces as [$etiqueta, $ruta]): ?>
+                        <li><a href="<?= $h($base . $ruta) ?>"><?= $h($etiqueta) ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </nav>
+        <?php endforeach; ?>
     </div>
 
     <div class="footer-bottom">
-        <p>© <?= date('Y') ?> Finanzas. Proyecto académico del programa ADSO, SENA, ficha 3407799.</p>
+        <div class="footer-bottom-inner">
+            <p>© <?= date('Y') ?> Finanzas. Proyecto académico del programa ADSO, SENA, ficha 3407799.</p>
+            <p>Valores en COP · Datos tratados según la Ley 1581 de 2012 · Neiva, Huila</p>
+        </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="../../public/js/alerts.js" defer></script>
 </footer>
+
+<div id="global-loader" class="global-loader" role="status" aria-live="polite">
+    <div class="global-loader__spinner"></div>
+    <span class="global-loader__texto">Cargando datos...</span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="../../public/js/alerts.js" defer></script>
+<script src="../../public/js/loader.js" defer></script>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="<?= $h($base) ?>public/js/alerts.js" defer></script>
