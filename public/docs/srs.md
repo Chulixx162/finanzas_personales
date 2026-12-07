@@ -83,7 +83,7 @@ Diseñar y desarrollar un sistema web de gestión financiera personal y presupue
 ## 1.4.1 OBJETIVOS ESPECÍFICOS
 1\. Identificar y analizar las necesidades de las personas en cuanto al registro, clasificación y control de sus ingresos y gastos.
 
-2\. Diseñar una base de datos relacional en MySQL compuesta por seis tablas (usuarios, categorias, movimientos, presupuestos, presupuesto_categoria y rubros), con sus llaves primarias, foráneas y restricciones de integridad.
+2\. Diseñar una base de datos relacional en MySQL compuesta por siete tablas (usuarios, categorias, movimientos, presupuestos, presupuesto_categoria, rubros e historial_presupuesto), con sus llaves primarias, foráneas y restricciones de integridad.
 
 3\. Implementar un módulo de autenticación que permita el registro, inicio y cierre de sesión, garantizando que cada usuario acceda únicamente a su propia información.
 
@@ -101,14 +101,16 @@ Diseñar y desarrollar un sistema web de gestión financiera personal y presupue
 
 10\. Aplicar medidas básicas de seguridad: cifrado de contraseñas, sentencias preparadas y validación de datos de entrada.
 
-11\. Evaluar el funcionamiento del sistema mediante pruebas funcionales y validaciones con usuarios potenciales.
+11\. Organizar el código de la aplicación bajo el paradigma de Programación Orientada a Objetos (POO), aplicando sus cuatro pilares (abstracción, encapsulamiento, herencia y polimorfismo) en las clases que representan las entidades del modelo de datos, el acceso a la base de datos y las reglas de negocio.
+
+12\. Evaluar el funcionamiento del sistema mediante pruebas funcionales y validaciones con usuarios potenciales.
 
 # 1.5 ALCANCE DEL PROYECTO
 El proyecto contempla el diseño y desarrollo de una aplicación web de gestión financiera personal y presupuestos, orientada a personas naturales que desean controlar sus ingresos y gastos.
 
 Incluye:
 
-1\. Diseño de la base de datos relacional de seis tablas.
+1\. Diseño de la base de datos relacional de siete tablas.
 
 2\. Registro de usuarios, inicio y cierre de sesión.
 
@@ -128,7 +130,17 @@ Incluye:
 
 10\. Separación de la información de cada usuario.
 
-11\. Pruebas funcionales y validación del sistema.
+11\. Desarrollo de la lógica del sistema con PHP orientado a objetos, aplicando abstracción, encapsulamiento, herencia y polimorfismo.
+
+12\. Recuperación de contraseña por correo y gestión del perfil del usuario.
+
+13\. Registro y consulta del historial de cambios de los presupuestos.
+
+14\. Reportes por categoría con exportación a CSV y PDF.
+
+15\. Consulta y descarga de los manuales del sistema.
+
+16\. Pruebas funcionales y validación del sistema.
 
 No incluye:
 
@@ -154,7 +166,7 @@ Beneficios esperados:
 
 ● Información organizada, histórica y de fácil consulta.
 
-Tecnologías: PHP estructurado (sin frameworks), MySQL, HTML5, CSS3 y entorno de desarrollo local Laragon (Apache, MySQL y PHP).
+Tecnologías: PHP orientado a objetos (POO, sin frameworks), MySQL, HTML5, CSS3 y entorno de desarrollo local Laragon (Apache, MySQL y PHP).
 
 # 1.6 PERSONAL INVOLUCRADO
 El proyecto se desarrollará bajo un esquema colaborativo entre el equipo de desarrollo y el Instructor o cliente que valida los entregables.
@@ -210,12 +222,20 @@ Sesión: mecanismo por el cual el sistema identifica a un usuario autenticado du
 Relación muchos a muchos (N:M): relación en la que un registro de una tabla puede asociarse con varios registros de otra y viceversa; se implementa mediante una tabla intermedia.
 Tabla intermedia: tabla que resuelve una relación N:M; en este proyecto, presupuesto_categoria.
 Educación financiera: conocimientos y hábitos que permiten administrar el dinero de forma responsable.
+Programación Orientada a Objetos (POO): paradigma de programación que organiza el código en clases y objetos que combinan datos (atributos) y comportamiento (métodos). Se apoya en cuatro pilares: abstracción, encapsulamiento, herencia y polimorfismo.
+Clase: plantilla que define los atributos y métodos de un tipo de objeto (por ejemplo, Usuario, Movimiento o Presupuesto).
+Objeto: instancia concreta de una clase, con valores propios en sus atributos.
+Abstracción: representar solo las características esenciales de una entidad, ocultando los detalles de implementación; en PHP se logra con clases abstractas e interfaces.
+Encapsulamiento: proteger los datos de un objeto declarando sus atributos como privados o protegidos y permitiendo su acceso solo mediante métodos.
+Herencia: mecanismo por el cual una clase hija reutiliza los atributos y métodos de una clase padre.
+Polimorfismo: capacidad de que objetos de distintas clases respondan de forma diferente a un mismo método (por ejemplo, mediante la sobrescritura de métodos de una clase padre).
 
 Laragon: entorno de desarrollo local para Windows que integra un servidor web (Apache o Nginx), un gestor de base de datos (MySQL o MariaDB) y PHP, permitiendo ejecutar aplicaciones web en el equipo del desarrollador.
 
 ## 2. Acrónimos
 
 PHP: Hypertext Preprocessor.
+POO: Programación Orientada a Objetos.
 SQL: Structured Query Language (Lenguaje de Consulta Estructurada).
 BD: Base de Datos.
 HTML: HyperText Markup Language.
@@ -225,6 +245,7 @@ CRUD: Create, Read, Update, Delete (crear, consultar, actualizar y eliminar).
 PK: Primary Key (llave primaria).
 FK: Foreign Key (llave foránea).
 XSS: Cross-Site Scripting.
+CSRF: Cross-Site Request Forgery (falsificación de petición en sitios cruzados).
 COP: Peso colombiano.
 UI: User Interface (Interfaz de Usuario).
 UX: User Experience (Experiencia de Usuario).
@@ -263,7 +284,7 @@ OWASP Foundation. OWASP Top 10 – Web Application Security Risks. https://owasp
 # 1.9 RESUMEN
 El proyecto "Sistema de Gestión Financiera Personal y Presupuestos" consiste en el desarrollo de una aplicación web orientada a que cada persona pueda controlar sus ingresos y gastos de forma organizada. Surge ante la falta de control financiero formal de muchas personas, que registran su dinero de manera informal, desconocen en qué lo gastan y no cuentan con límites claros ni con una forma objetiva de comparar lo planificado con lo realmente gastado.
 
-El sistema permite a los usuarios crear una cuenta, iniciar sesión y registrar sus movimientos clasificándolos por categorías como alimentación, transporte, educación o entretenimiento. Además, permite crear presupuestos para períodos determinados y asignarles categorías, que se dividen en rubros; solo los rubros tienen presupuesto propio. Para ello, la base de datos se compone de seis tablas (usuarios, movimientos, categorias, presupuestos, presupuesto_categoria y rubros), donde presupuesto_categoria resuelve la relación muchos a muchos entre presupuestos y categorías (sin almacenar montos), y rubros contiene el presupuesto de cada división de una categoría asignada.
+El sistema permite a los usuarios crear una cuenta, iniciar sesión y registrar sus movimientos clasificándolos por categorías como alimentación, transporte, educación o entretenimiento. Además, permite crear presupuestos para períodos determinados y asignarles categorías, que se dividen en rubros; solo los rubros tienen presupuesto propio. Para ello, la base de datos se compone de siete tablas (usuarios, movimientos, categorias, presupuestos, presupuesto_categoria, rubros e historial_presupuesto), donde presupuesto_categoria resuelve la relación muchos a muchos entre presupuestos y categorías (sin almacenar montos), y rubros contiene el presupuesto de cada división de una categoría asignada.
 
 A partir de la información registrada, el sistema calcula ingresos, gastos, saldos y la ejecución del presupuesto de cada rubro, y permite filtrar los movimientos por fecha, tipo y categoría. Con ello se espera que los usuarios mejoren su planificación económica, detecten oportunamente los excesos de gasto y desarrollen hábitos de ahorro, mediante una herramienta sencilla, de bajo costo y accesible desde el navegador.
 
@@ -276,9 +297,43 @@ El sistema funciona como una aplicación web de arquitectura cliente-servidor y 
 
 ● Capa de presentación: páginas HTML con estilos CSS (formularios, tablas, listados y paneles de resumen).
 
-● Capa de lógica de negocio: scripts PHP que gestionan autenticación, sesiones, validaciones y cálculos de ingresos, gastos, saldos y ejecución presupuestal.
+● Capa de lógica de negocio: clases PHP (POO) que gestionan autenticación, sesiones, validaciones y cálculos de ingresos, gastos, saldos y ejecución presupuestal.
 
-● Capa de datos: base de datos MySQL con seis tablas relacionadas.
+● Capa de datos: base de datos MySQL con siete tablas relacionadas.
+
+Organización del código (POO). La lógica de negocio se implementa con clases PHP, cada una con una responsabilidad definida y alojada en su propio archivo:
+
+● Database: encapsula la conexión a MySQL y es reutilizada por los modelos.
+
+● SessionManager: encapsula el manejo de $_SESSION y de las cookies de sesión (inicio, expiración y cierre).
+
+● MailService: encapsula PHPMailer y la configuración SMTP para el envío de correos (recuperación de contraseña).
+
+● DocumentService: gestiona la consulta y descarga de los manuales del sistema.
+
+● Router: recibe la URL de cada petición y la dirige al controlador y método correspondientes.
+
+● BaseModel (clase abstracta): define las operaciones comunes de acceso a datos mediante consultas preparadas. De ella heredan los modelos UserModel, CategoryModel, RubroModel, TransactionModel y BudgetModel (este último gestiona también la relación presupuesto_categoria), además de los modelos de consulta del panel de resumen.
+
+● Movimiento (clase abstracta): define la estructura común de un movimiento financiero y sus métodos abstractos; no puede instanciarse directamente. De ella heredan Ingreso y Gasto.
+
+● Otras entidades: Usuario, Categoria, Rubro y HistorialPresupuesto, con sus atributos encapsulados y validados.
+
+● ExportadorInterface (interfaz): define el método exportar(...), implementado por CsvExporter y PdfExporter; la clase ReportExporter los utiliza para generar los reportes.
+
+● BaseController (clase abstracta): agrupa las tareas comunes de los controladores (renderizar vistas, responder en JSON y redirigir). De ella heredan AuthController, ProfileController, CategoryController, RubroController, TransactionController, BudgetController y los demás controladores del sistema.
+
+Aplicación de los cuatro pilares de la POO:
+
+● Abstracción: Movimiento, BaseModel y BaseController son clases abstractas que definen lo esencial y obligan a las subclases a implementar los métodos que les corresponden; ExportadorInterface define el contrato de exportación de reportes.
+
+● Encapsulamiento: los atributos de las entidades son privados o protegidos y se validan en el constructor, los getters y los setters; Database, SessionManager y MailService ocultan los detalles de la conexión, de la sesión y del envío de correos.
+
+● Herencia: Ingreso y Gasto extienden Movimiento; todos los modelos extienden BaseModel y todos los controladores extienden BaseController.
+
+● Polimorfismo: Ingreso y Gasto implementan de forma distinta los mismos métodos de Movimiento (por ejemplo, obtenerImpactoBalance() devuelve +monto en Ingreso y −monto en Gasto), lo que permite calcular el saldo tratando ambos tipos de manera uniforme, sin condicionales por tipo. Además, CsvExporter y PdfExporter implementan de forma distinta el método exportar() de ExportadorInterface (polimorfismo mediante interfaces).
+
+Las vistas de la capa de presentación no contienen consultas SQL ni reglas de negocio: el enrutador dirige cada petición a su controlador, el controlador usa los modelos y entregan los resultados a las vistas.
 
 El sistema interactúa con el entorno mediante las siguientes interfaces:
 
@@ -286,11 +341,11 @@ El sistema interactúa con el entorno mediante las siguientes interfaces:
 
 ● Interfaz de hardware: funciona en dispositivos convencionales, sin requerir hardware especializado.
 
-● Interfaz de software: el servidor utiliza Apache y PHP provistos por Laragon, y se comunica con MySQL mediante sentencias preparadas (mysqli o PDO). No se integra con APIs de terceros, bancos ni pasarelas de pago.
+● Interfaz de software: el servidor utiliza Apache y PHP provistos por Laragon, y se comunica con MySQL mediante sentencias preparadas y procedimientos almacenados invocados con parámetros (mysqli o PDO), ejecutados desde las clases de acceso a datos. No se integra con APIs de terceros, bancos ni pasarelas de pago; el único servicio externo es el servidor de correo SMTP (mediante PHPMailer), usado para la recuperación de contraseña.
 
 ● Interfaz de comunicaciones: utiliza el protocolo HTTP/HTTPS para la comunicación entre el navegador, el servidor y la base de datos.
 
-Modelo de datos general. La base de datos está compuesta por seis tablas:
+Modelo de datos general. La base de datos está compuesta por siete tablas:
 
 ● usuarios: datos de acceso de cada persona registrada (identificador, nombre, correo y contraseña cifrada).
 
@@ -304,6 +359,8 @@ Modelo de datos general. La base de datos está compuesta por seis tablas:
 
 ● rubros: subdivisiones de una categoría dentro de un presupuesto, cada una con su propio presupuesto; es la única tabla que almacena montos presupuestados (identificador, presupuesto, categoría, nombre y monto del rubro).
 
+● historial_presupuesto: registro de los cambios del monto de un presupuesto (identificador, presupuesto, monto anterior, monto nuevo, motivo y fecha del cambio).
+
 Relaciones principales:
 
 ● Un usuario tiene muchos movimientos, muchas categorías y muchos presupuestos (1:N).
@@ -315,6 +372,8 @@ Relaciones principales:
 ● Una categoría asignada a un presupuesto (registro de presupuesto_categoria) puede dividirse en muchos rubros (1:N). Solo los rubros tienen presupuesto: la suma de los montos de todos los rubros de un presupuesto no puede superar el monto total de ese presupuesto.
 
 ● Un rubro puede asociarse opcionalmente a muchos movimientos de tipo gasto (1:N). El gasto real de un rubro se calcula con los movimientos de tipo gasto asociados a él.
+
+● Un presupuesto puede tener muchos registros de historial (1:N): cada cambio de su monto queda guardado en historial_presupuesto.
 
 Funciones principales del producto:
 
@@ -329,6 +388,14 @@ Funciones principales del producto:
 ● Consultas con filtros por fecha, tipo y categoría.
 
 ● Cálculo de totales, saldos y comparación entre lo presupuestado y lo gastado.
+
+● Recuperación de contraseña por correo y gestión del perfil del usuario.
+
+● Historial de cambios de los presupuestos.
+
+● Reportes por categoría con exportación a CSV y PDF.
+
+● Consulta y descarga de los manuales del sistema.
 
 #
 
@@ -374,9 +441,9 @@ Observaciones:
 # 2.3 RESTRICCIONES
 El desarrollo y despliegue del sistema están sujetos a las siguientes limitaciones:
 
-● Restricciones tecnológicas: se desarrolla con PHP estructurado (sin frameworks), MySQL, HTML y CSS. El acceso a la base de datos se realiza mediante sentencias preparadas (mysqli o PDO).
+● Restricciones tecnológicas: se desarrolla con PHP 8.0 o superior bajo el paradigma de Programación Orientada a Objetos (POO), sin frameworks, MySQL, HTML y CSS. El acceso a la base de datos se realiza mediante sentencias preparadas (mysqli o PDO) desde las clases de acceso a datos.
 
-● Restricciones de diseño: la base de datos se compone exactamente de seis tablas, con llaves primarias y foráneas e integridad referencial. La relación entre presupuestos y categorías se implementa obligatoriamente mediante la tabla intermedia presupuesto_categoria, y los rubros se almacenan en la tabla rubros, vinculados a una categoría asignada a un presupuesto. La tabla presupuesto_categoria no almacena montos, porque solo los rubros tienen presupuesto. Los movimientos de tipo gasto pueden referenciar opcionalmente un rubro mediante una llave foránea (rubro_id) en la tabla movimientos, sin agregar tablas.
+● Restricciones de diseño: la base de datos se compone exactamente de siete tablas, con llaves primarias y foráneas e integridad referencial. La relación entre presupuestos y categorías se implementa obligatoriamente mediante la tabla intermedia presupuesto_categoria, y los rubros se almacenan en la tabla rubros, vinculados a una categoría asignada a un presupuesto. La tabla presupuesto_categoria no almacena montos, porque solo los rubros tienen presupuesto. Los movimientos de tipo gasto pueden referenciar opcionalmente un rubro mediante una llave foránea (rubro_id) en la tabla movimientos, sin agregar tablas. El historial de cambios de cada presupuesto se almacena en la tabla historial_presupuesto, vinculada al presupuesto al que pertenece.
 
 ● Manejo de montos: todos los valores monetarios se manejan en una única moneda (COP) y con tipo de dato decimal para evitar errores de redondeo.
 
@@ -388,7 +455,7 @@ El desarrollo y despliegue del sistema están sujetos a las siguientes limitacio
 
 ● Entorno de ejecución: el sistema se desarrolla y se ejecuta en un entorno local con Laragon, que provee Apache, MySQL (o MariaDB) y PHP. No se contempla en esta versión su despliegue en servidores de producción.
 
-● Alcance y proyecto: se desarrolla como proyecto académico, con un cronograma y un equipo limitado; no incluye reportes exportables, gráficos avanzados, aplicación móvil ni integración con entidades financieras.
+● Alcance y proyecto: se desarrolla como proyecto académico, con un cronograma y un equipo limitado; no incluye gráficos avanzados, aplicación móvil ni integración con entidades financieras.
 
 # 2.4 SUPOSICIONES Y DEPENDENCIAS
 A diferencia de las restricciones, estas son condiciones que se espera que se cumplan para que el sistema funcione correctamente, pero que no dependen directamente del equipo de desarrollo.
@@ -462,7 +529,7 @@ Las categorías son propias de cada usuario y existe un solo rol dentro de la ap
 
 ## 3.1.3 Interfaz de Software
 
-● Servidor web Apache y PHP estructurado, provistos por Laragon.
+● Servidor web Apache y PHP (con Programación Orientada a Objetos), provistos por Laragon.
 
 ● Base de datos MySQL (o MariaDB) accedida mediante mysqli o PDO con sentencias preparadas.
 
@@ -470,7 +537,7 @@ Las categorías son propias de cada usuario y existe un solo rol dentro de la ap
 
 ● Manejo de sesiones mediante las sesiones nativas de PHP.
 
-● No se integra con APIs, servicios en la nube, bancos ni pasarelas de pago.
+● No se integra con APIs, servicios en la nube, bancos ni pasarelas de pago. El único servicio externo es el servidor de correo SMTP, usado mediante PHPMailer para la recuperación de contraseña.
 
 ## 3.1.4 Interfaz de Comunicación
 
@@ -571,10 +638,35 @@ Historia: Como usuario, quiero que nadie más pueda ver ni modificar mis datos, 
 
 Criterios de Aceptación: Las páginas internas redirigen al inicio de sesión si no hay sesión activa, y cualquier intento de acceder a registros de otro usuario es rechazado.
 
+HU-19: Recuperar contraseña
+Historia: Como usuario que olvidó su contraseña, quiero recibir un correo para restablecerla, para recuperar el acceso a mi cuenta.
+
+Criterios de Aceptación: El sistema envía al correo registrado un enlace o código temporal de un solo uso con vigencia limitada. La nueva contraseña cumple las reglas de validación y se almacena cifrada. El mensaje mostrado es el mismo exista o no el correo en el sistema.
+
+HU-20: Gestionar perfil
+Historia: Como usuario, quiero consultar y editar mis datos personales y cambiar mi contraseña, para mantener mi cuenta actualizada.
+
+Criterios de Aceptación: El usuario puede modificar su nombre, correo y contraseña. El correo debe seguir siendo único y, para cambiar la contraseña, se solicita la contraseña actual.
+
+HU-21: Consultar el historial de cambios de un presupuesto
+Historia: Como usuario, quiero ver los cambios que he hecho al monto de mis presupuestos, para saber cuándo y por qué se modificaron.
+
+Criterios de Aceptación: Cada cambio del monto de un presupuesto queda registrado con el monto anterior, el monto nuevo, el motivo y la fecha. El historial es consultable por presupuesto y no puede editarse ni eliminarse.
+
+HU-22: Generar y exportar reportes
+Historia: Como usuario, quiero generar un reporte de mis gastos por categoría en un periodo y exportarlo, para analizarlo o guardarlo fuera del sistema.
+
+Criterios de Aceptación: El reporte se muestra en pantalla y puede exportarse en formato CSV o PDF con la misma información. Incluye únicamente los datos del usuario autenticado.
+
+HU-23: Consultar manuales del sistema
+Historia: Como usuario, quiero ver y descargar los manuales del sistema, para aprender a usar la aplicación.
+
+Criterios de Aceptación: El usuario autenticado ve el listado de manuales disponibles y puede abrir o descargar cada uno. No puede subir, modificar ni eliminar documentos.
+
 #
 
 # 3.3 REQUERIMIENTOS FUNCIONALES (RF)
-Los requerimientos funcionales se agrupan por módulo, siguiendo la estructura de la base de datos (usuarios, categorias, movimientos, presupuestos, presupuesto_categoria y rubros).
+Los requerimientos funcionales se agrupan por módulo, siguiendo la estructura de la base de datos (usuarios, categorias, movimientos, presupuestos, presupuesto_categoria, rubros e historial_presupuesto).
 
 RF-01 Gestión de usuarios y autenticación
 
@@ -585,6 +677,10 @@ RF-01 Gestión de usuarios y autenticación
 ● ERF-01.3 Cerrar sesión
 
 ● ERF-01.4 Controlar acceso a páginas internas
+
+● ERF-01.5 Recuperar contraseña
+
+● ERF-01.6 Gestionar perfil
 
 RF-02 Gestión de categorías
 
@@ -615,6 +711,8 @@ RF-04 Gestión de presupuestos
 ● ERF-04.3 Editar presupuesto
 
 ● ERF-04.4 Eliminar presupuesto
+
+● ERF-04.5 Registrar y consultar el historial de cambios del presupuesto
 
 RF-05 Asignación de categorías a presupuestos (relación N:M)
 
@@ -658,6 +756,8 @@ RF-08 Cálculos y resumen financiero
 
 ● ERF-08.5 Mostrar panel de resumen
 
+● ERF-08.6 Generar y exportar reportes por categoría
+
 RF-09 Seguridad y validación de datos
 
 ● ERF-09.1 Cifrar contraseñas
@@ -667,6 +767,14 @@ RF-09 Seguridad y validación de datos
 ● ERF-09.3 Validar y sanear datos de entrada
 
 ● ERF-09.4 Aislar la información por usuario
+
+● ERF-09.5 Proteger formularios contra CSRF
+
+RF-10 Consulta de manuales del sistema
+
+● ERF-10.1 Listar manuales
+
+● ERF-10.2 Visualizar y descargar manual
 
 RF-01: Gestión de usuarios y autenticación
 
@@ -709,6 +817,26 @@ ERF-01.4: Controlar acceso a páginas internas
 ● Salida: Acceso a la página o redirección al inicio de sesión.
 
 ● Criterio de Aceptación: Todas las páginas internas ejecutan la verificación de sesión antes de procesar cualquier dato. Un visitante solo puede acceder a las páginas de registro e inicio de sesión.
+
+ERF-01.5: Recuperar contraseña
+
+● Descripción: Permite restablecer la contraseña olvidada mediante un correo enviado por el sistema.
+
+● Entrada: Correo electrónico registrado y, después, la nueva contraseña con su confirmación.
+
+● Salida: Correo con un enlace o código temporal de un solo uso y confirmación del cambio de contraseña.
+
+● Criterio de Aceptación: El mensaje mostrado es el mismo exista o no el correo en el sistema. El enlace o código tiene vigencia limitada y deja de servir tras usarse. La nueva contraseña se valida y se almacena con password_hash. El envío del correo se realiza mediante MailService.
+
+ERF-01.6: Gestionar perfil
+
+● Descripción: Permite al usuario consultar y editar sus datos personales y cambiar su contraseña.
+
+● Entrada: Nombre, correo y, si desea cambiarla, contraseña actual y nueva contraseña.
+
+● Salida: Datos actualizados o mensajes de error de validación.
+
+● Criterio de Aceptación: El correo debe seguir siendo único y con formato válido. Para cambiar la contraseña se verifica la actual y la nueva se almacena cifrada. Cada usuario solo puede ver y editar su propio perfil.
 
 RF-02: Gestión de categorías
 
@@ -792,7 +920,7 @@ ERF-03.4: Restricción de eliminación de movimientos
 
 ● Salida: Petición denegada o ausencia de opción de borrado en la interfaz.
 
-● Criterio de Aceptación: La aplicación no provee rutas ni funciones para eliminar registros de la tabla movimientos. Cualquier ajuste debe realizarse mediante edición.
+● Criterio de Aceptación: La aplicación no provee rutas, funciones ni métodos para eliminar registros de la tabla movimientos. Cualquier ajuste debe realizarse mediante edición.
 
 RF-04: Gestión de presupuestos
 
@@ -835,6 +963,16 @@ ERF-04.4: Eliminar presupuesto
 ● Salida: Presupuesto y sus registros en presupuesto_categoria y rubros eliminados, y confirmación.
 
 ● Criterio de Aceptación: La eliminación no afecta los movimientos ni las categorías del usuario; los movimientos asociados a los rubros eliminados quedan sin rubro.
+
+ERF-04.5: Registrar y consultar el historial de cambios del presupuesto
+
+● Descripción: Guarda cada cambio del monto de un presupuesto y permite consultarlo.
+
+● Entrada: Presupuesto modificado, nuevo monto y motivo del cambio.
+
+● Salida: Registro en la tabla historial_presupuesto y listado consultable de cambios por presupuesto.
+
+● Criterio de Aceptación: Cada cambio guarda monto anterior, monto nuevo, motivo y fecha. El motivo es obligatorio cuando el cambio se hace antes de finalizar el periodo del presupuesto. Los registros del historial no se editan ni se eliminan, y solo se muestran al usuario propietario del presupuesto.
 
 RF-05: Asignación de categorías a presupuestos (relación N:M)
 
@@ -1010,9 +1148,19 @@ ERF-08.5: Mostrar panel de resumen
 
 ● Entrada: Acceso al panel principal y periodo de consulta (por defecto, el mes actual).
 
-● Salida: Total de ingresos, total de gastos, saldo, últimos movimientos y estado de los presupuestos vigentes.
+● Salida: Total de ingresos, total de gastos, saldo, últimos movimientos y estado de los presupuestos vigentes, con gráficos básicos (por ejemplo, de gastos por categoría).
 
 ● Criterio de Aceptación: La información corresponde únicamente al usuario autenticado y se actualiza cada vez que se carga la página.
+
+ERF-08.6: Generar y exportar reportes por categoría
+
+● Descripción: Presenta el gasto del usuario agrupado por categoría en un periodo y permite exportarlo.
+
+● Entrada: Periodo de consulta y formato de exportación (CSV o PDF).
+
+● Salida: Reporte en pantalla y archivo descargable en el formato elegido.
+
+● Criterio de Aceptación: El reporte incluye únicamente los movimientos del usuario autenticado en el periodo indicado. El archivo exportado contiene la misma información que se muestra en pantalla. La exportación se realiza mediante las clases CsvExporter y PdfExporter que implementan ExportadorInterface.
 
 RF-09: Seguridad y validación de datos
 
@@ -1034,7 +1182,7 @@ ERF-09.2: Usar sentencias preparadas
 
 ● Salida: Consultas ejecutadas de forma segura.
 
-● Criterio de Aceptación: Ninguna consulta concatena directamente datos del usuario; todas utilizan parámetros (mysqli o PDO).
+● Criterio de Aceptación: Ninguna consulta concatena directamente datos del usuario; todas utilizan parámetros (sentencias preparadas o llamadas a procedimientos almacenados con parámetros, mediante mysqli o PDO).
 
 ERF-09.3: Validar y sanear datos de entrada
 
@@ -1056,6 +1204,38 @@ ERF-09.4: Aislar la información por usuario
 
 ● Criterio de Aceptación: Toda consulta de lectura, edición o eliminación incluye la condición del usuario propietario. Si se manipula un identificador en la URL para acceder a datos ajenos, el sistema lo rechaza.
 
+ERF-09.5: Proteger formularios contra CSRF
+
+● Descripción: Evita que un tercero envíe peticiones en nombre de un usuario autenticado.
+
+● Entrada: Token enviado con cada formulario que modifica datos.
+
+● Salida: Petición procesada o rechazada.
+
+● Criterio de Aceptación: Cada formulario de registro, edición o eliminación incluye un token generado por SessionManager y asociado a la sesión. Si el token falta o no coincide, la petición se rechaza sin modificar datos.
+
+RF-10: Consulta de manuales del sistema
+
+ERF-10.1: Listar manuales
+
+● Descripción: Muestra los manuales y anexos disponibles del sistema.
+
+● Entrada: Acceso a la sección de manuales.
+
+● Salida: Listado de documentos con su nombre y formato.
+
+● Criterio de Aceptación: Solo un usuario autenticado accede al listado. El listado se obtiene mediante DocumentService.
+
+ERF-10.2: Visualizar y descargar manual
+
+● Descripción: Permite abrir o descargar un manual del sistema.
+
+● Entrada: Documento seleccionado.
+
+● Salida: Documento abierto en el navegador o descargado.
+
+● Criterio de Aceptación: Solo se pueden consultar los documentos publicados por el sistema. La aplicación no permite subir, modificar ni eliminar documentos.
+
 # 3.4 REQUERIMIENTOS NO FUNCIONALES (RNF)
 1\. Seguridad y Privacidad
 
@@ -1063,7 +1243,7 @@ ERF-09.4: Aislar la información por usuario
 
 ● RNF-02: Seguridad de contraseñas. Las credenciales deben almacenarse con un algoritmo de hash robusto con sal aleatoria (password_hash de PHP, con bcrypt o Argon2).
 
-● RNF-03: Prevención de ataques comunes. El sistema debe mitigar inyección SQL (sentencias preparadas), XSS (escape de salida) y secuestro de sesión (regeneración del identificador al iniciar sesión).
+● RNF-03: Prevención de ataques comunes. El sistema debe mitigar inyección SQL (sentencias preparadas), XSS (escape de salida) y falsificación de peticiones CSRF (token en los formularios) y secuestro de sesión (regeneración del identificador al iniciar sesión).
 
 ● RNF-04: Cifrado de comunicaciones. En un eventual despliegue en producción, la comunicación debe realizarse mediante HTTPS. En el entorno local de Laragon se admite HTTP.
 
@@ -1101,11 +1281,11 @@ ERF-09.4: Aislar la información por usuario
 
 ● RNF-17: Compatibilidad de navegadores. El sistema debe ser compatible con las dos últimas versiones de Chrome, Firefox y Edge.
 
-● RNF-18: Portabilidad del entorno. El sistema debe ejecutarse en Laragon sobre Windows con PHP 8.0 o superior, y poder trasladarse a otro entorno Apache/PHP/MySQL sin cambios en el código, solo en la configuración de conexión.
+● RNF-18: Portabilidad del entorno. El sistema debe ejecutarse en Laragon sobre Windows con PHP 8.0 o superior, y poder trasladarse a otro entorno Apache/PHP/MySQL sin cambios en el código, solo en el archivo de configuración de entorno (.env).
 
-● RNF-19: Modularidad del código. Aunque se usa PHP estructurado, el código debe organizarse en archivos separados por responsabilidad: conexión a la base de datos, funciones reutilizables (validación, cálculos), páginas por módulo y archivos de estilos CSS.
+● RNF-19: Modularidad y orientación a objetos. El código debe desarrollarse con POO aplicando sus cuatro pilares: abstracción (clases abstractas Movimiento, BaseModel y BaseController, e interfaz ExportadorInterface), encapsulamiento (atributos privados o protegidos con métodos de acceso y validación), herencia (Ingreso y Gasto extienden Movimiento; los modelos y controladores extienden sus clases base) y polimorfismo (Ingreso y Gasto implementan de forma distinta los métodos de Movimiento, y CsvExporter y PdfExporter implementan ExportadorInterface). Debe existir una clase por cada entidad principal, una clase de conexión a la base de datos (Database), una clase de manejo de sesión (SessionManager), una de envío de correos (MailService) y clases de apoyo para validación y cálculos. Cada clase debe ir en su propio archivo, organizarse con namespaces y cargarse automáticamente con el estándar PSR-4 mediante Composer; las credenciales de la base de datos y del correo deben guardarse en un archivo de entorno (.env) fuera del código, manteniéndose separada de las vistas y de los archivos de estilos CSS.
 
-● RNF-20: Documentación del código. El código debe incluir comentarios en las funciones y secciones principales, y el script SQL de creación de la base de datos debe estar documentado.
+● RNF-20: Documentación del código. El código debe incluir comentarios en las clases, los métodos y las secciones principales, y el script SQL de creación de la base de datos debe estar documentado.
 
 ● RNF-21: Codificación. La aplicación y la base de datos deben utilizar codificación UTF-8 (utf8mb4) para el correcto manejo de tildes y caracteres especiales.
 
