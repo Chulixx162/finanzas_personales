@@ -11,7 +11,7 @@ require_once __DIR__ . '/../config/connection.php';
  */
 function category_report_liberar_resultados(): void
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     try {
         while (mysqli_more_results($conn) && mysqli_next_result($conn)) {
@@ -35,7 +35,7 @@ function category_report_ejecutar_sp(
     string $desde,
     string $hasta
 ): ?array {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     // Los nombres de procedimientos no se pueden enviar como parámetros.
     // Se utiliza una lista blanca para evitar inyección SQL.
@@ -110,7 +110,7 @@ function category_report_ejecutar_sp(
  * Procedimiento almacenado: sp_reporte_por_categoria
  */
 function obtener_presupuesto_usuario(int $idUsuario): float {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
     $stmt = mysqli_prepare($conn, $sql);

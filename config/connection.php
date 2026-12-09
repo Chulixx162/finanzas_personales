@@ -1,30 +1,15 @@
 <?php
 // config/connection.php
-// Conexión a MySQL. Las credenciales salen de las variables de entorno:
-//   - Docker:  DB_HOST=db  (nombre del servicio en docker-compose)
-//   - Laragon: archivo .env con DB_HOST=127.0.0.1
+// Conexión a MySQL delegada a la clase App\Core\Database (variables de .env y charset utf8mb4).
+// Se conserva $conn solo por compatibilidad con controladores y vistas legadas que lo pasan por parámetro.
 
 require_once __DIR__ . '/app.php';
 
-$host     = (string) app_env('DB_HOST', '127.0.0.1');
-$port     = (int) app_env('DB_PORT', 3306);
-$user     = (string) app_env('DB_USER', 'root');
-$password = (string) app_env('DB_PASS', '');
-$database = (string) app_env('DB_NAME', 'finanzas_personales');
+use App\Core\Database;
 
-// Conectar a MySQL
-$conn = mysqli_connect(
-    $host,
-    $user,
-    $password,
-    $database,
-    $port
-);
-
-// Verificar la conexión
-if (!$conn) {
-    error_log(mysqli_connect_error());
+try {
+    $conn = Database::getInstance()->getConnection();
+} catch (Throwable $e) {
+    error_log($e->getMessage());
     die('Error al conectar con la base de datos.');
 }
-// Configurar la codificación
-mysqli_set_charset($conn, 'utf8mb4');

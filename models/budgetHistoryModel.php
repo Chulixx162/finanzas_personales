@@ -10,7 +10,7 @@ require_once __DIR__ . '/rubrosModel.php';
  */
 function obtener_historial_presupuesto(int $idUsuario): array
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     $historial = [];
 
     $sql = '
@@ -49,7 +49,7 @@ function obtener_historial_presupuesto(int $idUsuario): array
 
 function obtener_presupuesto_actual(int $idUsuario): ?float
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
 
     try {
@@ -81,7 +81,7 @@ function obtener_presupuesto_actual(int $idUsuario): ?float
  */
 function actualizar_presupuesto_mensual(int $idUsuario, float $nuevoPresupuesto): bool
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     try {
         $stmt = mysqli_prepare($conn, 'CALL sp_actualizar_presupuesto(?, ?)');
@@ -109,7 +109,7 @@ function actualizar_presupuesto_mensual(int $idUsuario, float $nuevoPresupuesto)
  */
 function obtener_uso_presupuesto(int $idUsuario): array
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     $uso = [];
     $inicio = date('Y-m-01');
     $fin = date('Y-m-01', strtotime('+1 month', strtotime($inicio)));
@@ -164,7 +164,7 @@ function obtener_uso_presupuesto(int $idUsuario): array
  */
 function obtener_max_asignado_mensual(int $idUsuario): float
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     return rubro_max_asignado(obtenerCupoRubros($conn, $idUsuario));
 }
 /**
@@ -173,7 +173,7 @@ function obtener_max_asignado_mensual(int $idUsuario): float
  */
 function obtener_meses_con_movimientos(int $idUsuario): array
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     $meses = [];
 
     // Consulta robusta: une los meses reales de movimientos y los meses del rango de fechas de los rubros
@@ -234,7 +234,7 @@ function obtener_meses_con_movimientos(int $idUsuario): array
  */
 function obtener_reporte_financiero_mensual(int $idUsuario, string $periodo): array
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     
     $sql = "SELECT m.* 
             FROM movimientos m
@@ -282,7 +282,7 @@ function obtener_reporte_financiero_mensual(int $idUsuario, string $periodo): ar
 
 function obtener_movimientos_reporte(int $idUsuario, array $filtros = []): array
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $movimientos = [];
     $condiciones = ['c.id_usuario = ?'];

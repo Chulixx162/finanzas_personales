@@ -8,7 +8,7 @@ require_once __DIR__ . '/../config/connection.php';
 /** Libera los resultados pendientes que deja un CALL. */
 function recuperacion_liberar_resultados(): void
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     while (mysqli_more_results($conn) && mysqli_next_result($conn)) {
         // Solo se consumen los resultados restantes.
@@ -24,7 +24,7 @@ function token_recuperacion_tiene_formato(string $token): bool
 /** Guarda el hash del token. Devuelve false si falla o si superó el límite por hora. */
 function crear_token_recuperacion(int $idUsuario, string $tokenHash, int $minutos = 60): bool
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $stmt = mysqli_prepare($conn, 'CALL sp_crear_token_recuperacion(?, ?, ?)');
 
@@ -52,7 +52,7 @@ function crear_token_recuperacion(int $idUsuario, string $tokenHash, int $minuto
 /** Indica si el token existe, no está usado y no ha vencido. */
 function token_recuperacion_valido(string $token): bool
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     if (!token_recuperacion_tiene_formato($token)) {
         return false;
@@ -86,7 +86,7 @@ function token_recuperacion_valido(string $token): bool
 /** Cambia la contraseña si el token es válido y lo deja inutilizable. */
 function restablecer_contrasena_con_token(string $token, string $nuevaContrasena): bool
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     if (!token_recuperacion_tiene_formato($token)) {
         return false;

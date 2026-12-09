@@ -12,7 +12,7 @@ header('Content-Type: text/plain; charset=UTF-8');
 /** Ejecuta un SELECT simple (sin parámetros del usuario) y devuelve las filas. */
 function dbg_select(string $sql): array
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     $res = mysqli_query($conn, $sql);
     $filas = [];
     while ($res && ($f = mysqli_fetch_assoc($res))) {
@@ -24,7 +24,7 @@ function dbg_select(string $sql): array
 /** Llama un procedimiento del reporte y devuelve filas o el mensaje de error. */
 function dbg_sp(string $nombre, int $id, string $desde, string $hasta)
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
     try {
         $stmt = mysqli_prepare($conn, "CALL {$nombre}(?, ?, ?)");
         mysqli_stmt_bind_param($stmt, 'iss', $id, $desde, $hasta);

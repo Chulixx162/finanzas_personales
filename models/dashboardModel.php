@@ -9,7 +9,7 @@ require_once __DIR__ . '/../config/connection.php';
  */
 function dashboard_liberar_resultados(): void
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     while (mysqli_more_results($conn) && mysqli_next_result($conn)) {
         // Solo se consumen los resultados restantes.
@@ -25,7 +25,7 @@ function dashboard_resumen_mensual(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = 'CALL sp_dashboard_resumen(?, ?, ?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -59,7 +59,7 @@ function dashboard_resumen_mensual(
  * Movimientos del usuario durante el periodo consultado.
  */
 function obtener_presupuesto_usuario(int $idUsuario): float {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
     $stmt = mysqli_prepare($conn, $sql);
@@ -82,7 +82,7 @@ function dashboard_movimientos_recientes(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = "
         SELECT
@@ -146,7 +146,7 @@ function dashboard_balance_mensual(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = 'CALL sp_dashboard_balance_mensual(?, ?, ?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -184,7 +184,7 @@ function dashboard_gastos_por_categoria(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = 'CALL sp_dashboard_gastos_categoria(?, ?, ?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -225,7 +225,7 @@ function dashboard_presupuesto_por_categoria(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = 'CALL sp_dashboard_presupuesto_categoria(?, ?, ?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -266,7 +266,7 @@ function dashboard_presupuesto_por_categoria(
  */
 function dashboard_todos_movimientos(int $idUsuario): array
 {
-    global $conn;
+    $conn = \App\Core\Database::getInstance()->getConnection();
 
     $sql = "
         SELECT
