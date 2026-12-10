@@ -7,33 +7,64 @@
 //  - GET  (exportar reporte a PDF)            -> carga la vista de impresión con gráficos.
 //  - GET  (la vista lo incluye)               -> prepara los datos para mostrar.
 
-require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../config/session.php';
 
 // 1. Comprobar que la persona haya iniciado sesión
 $idUsuario = requerir_login();
 require_once __DIR__ . '/../models/budgetHistoryModel.php';
 
-use App\Controllers\CategoryReportController;
-use App\Models\CategoryReportModel;
-use App\Services\CategoryReportService;
-
 $vista = 'views/presupuestos/index.php';
 
 // 2. Exportación a CSV con filtros aplicados y delimitador compatible con Excel
 if (isset($_GET['action']) && $_GET['action'] === 'export_csv') {
-    $reportController = new CategoryReportController(
-        new CategoryReportService(new CategoryReportModel())
-    );
-    $reportController->exportMovementsCsv($_GET, $idUsuario);
+    $filtros = [
+        'desde' => is_string($_GET['desde'] ?? null) ? trim($_GET['desde']) : '',
+        'hasta' => is_string($_GET['hasta'] ?? null) ? trim($_GET['hasta']) : '',
+        'tipo'  => is_string($_GET['tipo'] ?? null)  ? trim($_GET['tipo'])  : '',
+    ];
+
+    $movimientos = obtener_movimientos_reporte($idUsuario, $filtros);
+
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename=reporte_movimientos_' . date('Y-m-d') . '.csv');
+
+    $salida = fopen('php://output', 'w');
+
+    // BOM UTF-8 para visualización correcta de caracteres especiales en Excel
+    fprintf($salida, chr(0xEF) . chr(0xBB) . chr(0xBF));
+
+    // Cabeceras exactas de columna
+    fputcsv($salida, ['ID', 'Tipo', 'Monto ($)', 'Fecha y Hora', 'Rubro', 'Categoría', 'Descripción'], ';');
+
+    foreach ($movimientos as $m) {
+        fputcsv($salida, [
+            $m['id_movimiento'],
+            ucfirst($m['tipo']),
+            number_format((float) $m['monto'], 2, ',', '.'),
+            date('d/m/Y H:i', strtotime($m['fecha'])),
+            $m['rubro_nombre'],
+            $m['categoria_nombre'],
+            $m['descripcion'] ?? ''
+        ], ';');
+    }
+
+    fclose($salida);
+    exit;
 }
 
 // 3. Exportación a PDF (Carga la vista de impresión con cálculos en memoria)
 if (isset($_GET['action']) && $_GET['action'] === 'export_pdf') {
-    $reportController = new CategoryReportController(
-        new CategoryReportService(new CategoryReportModel())
-    );
-    $reportController->exportMovementsPdf($_GET, $idUsuario);
+    $filtros = [
+        'desde' => is_string($_GET['desde'] ?? null) ? trim($_GET['desde']) : '',
+        'hasta' => is_string($_GET['hasta'] ?? null) ? trim($_GET['hasta']) : '',
+        'tipo'  => is_string($_GET['tipo'] ?? null)  ? trim($_GET['tipo'])  : '',
+    ];
+
+    $movimientos       = obtener_movimientos_reporte($idUsuario, $filtros);
+    $presupuestoActual = obtener_presupuesto_actual($idUsuario); // Solo lectura en memoria
+
+    require_once __DIR__ . '/../views/reports/print_pdf.php';
+    exit;
 }
 
 // 4. Catálogo de mensajes
