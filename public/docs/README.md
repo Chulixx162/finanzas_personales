@@ -3,7 +3,7 @@
 **Sistema de Gestión Financiera Personal y Presupuestos** · Programa ADSO · Ficha 3407799
 
 Toda la documentación está escrita en Markdown (`.md`) para que se pueda leer en GitHub y desde la
-aplicación (perfil → *Manuales y anexos*).
+aplicación (perfil → *Manuales y anexos*), resuelta mediante [`App\Services\DocumentCatalog`](../../src/Services/DocumentCatalog.php) y [`config/documents.php`](../../config/documents.php).
 
 ## Manuales
 
@@ -18,9 +18,10 @@ aplicación (perfil → *Manuales y anexos*).
 | --- | --- | --- |
 | PAC | [pac.md](pac.md) | Plan de Aseguramiento de Calidad del proyecto. |
 | SRS | [srs.md](srs.md) | Especificación de requisitos de software. |
-| MER | [mer.md](mer.md) | Modelo entidad-relación (imagen `MER.jpeg`). |
+| MER | [mer.md](mer.md) | Modelo entidad-relación y diccionario de datos. |
 | Log de errores y sugerencias | [error_log.md](error_log.md) | Registro de errores encontrados y mejoras propuestas. |
 | Instrumentos de calidad | [quality_instruments.md](quality_instruments.md) | Formatos e instrumentos usados para verificar la calidad. |
+| Video del equipo | `public/video/team_presentation.mp4` | Presentación en video del equipo de desarrollo. |
 
 ## Organización de la carpeta
 
@@ -34,10 +35,9 @@ public/docs/
 ├── mer.md
 ├── error_log.md
 ├── quality_instruments.md
-├── MER.jpeg               ← imagen usada por mer.md
 └── img/
     └── user_manual/       ← capturas del manual de usuario
 ```
 
-> Los archivos `.docx` originales pueden conservarse como respaldo: la aplicación siempre busca
-> primero el `.md` de cada documento.
+> Los archivos `.docx` originales pueden conservarse como respaldo: el catálogo (`DocumentCatalog`)
+> siempre prioriza el `.md` de cada documento y ofrece descarga directa en Word o PDF desde el visor.

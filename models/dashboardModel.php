@@ -1,143 +1,62 @@
 <?php
 // models/dashboardModel.php
+// Adaptador de compatibilidad hacia App\Models\DashboardModel (PDO).
 
-require_once __DIR__ . '/../config/connection.php';
+require_once __DIR__ . '/../bootstrap.php';
+
+use App\Models\DashboardModel;
 
 /**
- * Libera los resultados pendientes que deja un CALL
- * para poder ejecutar otro procedimiento en la misma conexión.
+ * Instancia compartida del modelo POO del dashboard.
  */
-function dashboard_liberar_resultados(): void
+function obtener_modelo_dashboard(): DashboardModel
 {
-    global $conn;
+    static $model = null;
 
-    while (mysqli_more_results($conn) && mysqli_next_result($conn)) {
-        // Solo se consumen los resultados restantes.
+    if ($model === null) {
+        $model = new DashboardModel();
     }
+
+    return $model;
 }
 
 /**
- * Resumen de ingresos y gastos del usuario.
- * La fecha final es exclusiva.
+ * Conservado por compatibilidad; PDO libera los cursores dentro del modelo.
+ */
+function dashboard_liberar_resultados(): void
+{
+}
+
+/**
+ * Resumen de ingresos y gastos del usuario (la fecha final es exclusiva).
  */
 function dashboard_resumen_mensual(
     int $idUsuario,
     string $inicio,
     string $fin
 ): array {
-    global $conn;
+    return obtener_modelo_dashboard()->getMonthlySummary($idUsuario, $inicio, $fin);
+}
 
-    $sql = 'CALL sp_dashboard_resumen(?, ?, ?)';
-    $stmt = mysqli_prepare($conn, $sql);
-
-    if (!$stmt) {
-        error_log(mysqli_error($conn));
-        return ['ingresos' => 0, 'gastos' => 0];
+if (!function_exists('obtener_presupuesto_usuario')) {
+    /**
+     * Presupuesto mensual vigente del usuario.
+     */
+    function obtener_presupuesto_usuario(int $idUsuario): float
+    {
+        return obtener_modelo_dashboard()->getUserBudget($idUsuario);
     }
-
-    mysqli_stmt_bind_param($stmt, 'iss', $idUsuario, $inicio, $fin);
-
-    if (!mysqli_stmt_execute($stmt)) {
-        error_log(mysqli_stmt_error($stmt));
-        mysqli_stmt_close($stmt);
-        dashboard_liberar_resultados();
-        return ['ingresos' => 0, 'gastos' => 0];
-    }
-
-    $resultado = mysqli_stmt_get_result($stmt);
-    $fila = $resultado ? (mysqli_fetch_assoc($resultado) ?: []) : [];
-    mysqli_stmt_close($stmt);
-    dashboard_liberar_resultados();
-
-    return [
-        'ingresos' => (float) ($fila['ingresos'] ?? 0),
-        'gastos' => (float) ($fila['gastos'] ?? 0),
-    ];
 }
 
 /**
- * Movimientos del usuario durante el periodo consultado.
+ * Movimientos recientes del usuario durante el periodo consultado.
  */
-function obtener_presupuesto_usuario(int $idUsuario): float {
-    global $conn;
-
-    $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
-    $stmt = mysqli_prepare($conn, $sql);
-
-    if (!$stmt) {
-        error_log(mysqli_error($conn));
-        return 0.0;
-    }
-
-    mysqli_stmt_bind_param($stmt, 'i', $idUsuario);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_bind_result($stmt, $presupuesto);
-    mysqli_stmt_fetch($stmt);
-    mysqli_stmt_close($stmt);
-
-    return (float) ($presupuesto ?? 0.0);
-}
 function dashboard_movimientos_recientes(
     int $idUsuario,
     string $inicio,
     string $fin
 ): array {
-    global $conn;
-
-    $sql = "
-        SELECT
-            DATE_FORMAT(m.fecha, '%d/%m/%Y') AS fecha,
-            COALESCE(m.descripcion, r.nombre) AS descripcion,
-            c.nombre AS categoria,
-            m.tipo,
-            m.monto
-        FROM movimientos m
-        INNER JOIN rubros r
-            ON r.id_rubro = m.id_rubro
-        INNER JOIN categorias c
-            ON c.id_categoria = r.id_categoria
-        WHERE c.id_usuario = ?
-          AND m.fecha >= ?
-          AND m.fecha < ?
-        ORDER BY
-            m.fecha DESC,
-            m.id_movimiento DESC
-    ";
-
-    $stmt = mysqli_prepare($conn, $sql);
-
-    if (!$stmt) {
-        error_log(mysqli_error($conn));
-        return [];
-    }
-
-    mysqli_stmt_bind_param(
-        $stmt,
-        'iss',
-        $idUsuario,
-        $inicio,
-        $fin
-    );
-
-    mysqli_stmt_execute($stmt);
-
-    $resultado = mysqli_stmt_get_result($stmt);
-
-    $filas = [];
-
-    while ($fila = mysqli_fetch_assoc($resultado)) {
-        $filas[] = [
-            $fila['fecha'],
-            $fila['descripcion'],
-            $fila['categoria'],
-            $fila['tipo'],
-            (float) $fila['monto'],
-        ];
-    }
-
-    mysqli_stmt_close($stmt);
-
-    return $filas;
+    return obtener_modelo_dashboard()->getRecentMovements($idUsuario, $inicio, $fin);
 }
 
 /** Ingresos y gastos agrupados por mes. */
@@ -146,36 +65,7 @@ function dashboard_balance_mensual(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
-
-    $sql = 'CALL sp_dashboard_balance_mensual(?, ?, ?)';
-    $stmt = mysqli_prepare($conn, $sql);
-
-    if (!$stmt) {
-        error_log(mysqli_error($conn));
-        return [];
-    }
-
-    mysqli_stmt_bind_param($stmt, 'iss', $idUsuario, $inicio, $fin);
-
-    if (!mysqli_stmt_execute($stmt)) {
-        error_log(mysqli_stmt_error($stmt));
-        mysqli_stmt_close($stmt);
-        dashboard_liberar_resultados();
-        return [];
-    }
-
-    $resultado = mysqli_stmt_get_result($stmt);
-
-    $filas = [];
-    while ($resultado && ($fila = mysqli_fetch_assoc($resultado))) {
-        $filas[] = $fila;
-    }
-
-    mysqli_stmt_close($stmt);
-    dashboard_liberar_resultados();
-
-    return $filas;
+    return obtener_modelo_dashboard()->getMonthlyBalance($idUsuario, $inicio, $fin);
 }
 
 /** Gastos del periodo agrupados por categoría. */
@@ -184,39 +74,7 @@ function dashboard_gastos_por_categoria(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
-
-    $sql = 'CALL sp_dashboard_gastos_categoria(?, ?, ?)';
-    $stmt = mysqli_prepare($conn, $sql);
-
-    if (!$stmt) {
-        error_log(mysqli_error($conn));
-        return [];
-    }
-
-    mysqli_stmt_bind_param($stmt, 'iss', $idUsuario, $inicio, $fin);
-
-    if (!mysqli_stmt_execute($stmt)) {
-        error_log(mysqli_stmt_error($stmt));
-        mysqli_stmt_close($stmt);
-        dashboard_liberar_resultados();
-        return [];
-    }
-
-    $resultado = mysqli_stmt_get_result($stmt);
-
-    $filas = [];
-    while ($resultado && ($fila = mysqli_fetch_assoc($resultado))) {
-        $filas[] = [
-            'categoria' => $fila['categoria'],
-            'total' => (float) $fila['total'],
-        ];
-    }
-
-    mysqli_stmt_close($stmt);
-    dashboard_liberar_resultados();
-
-    return $filas;
+    return obtener_modelo_dashboard()->getExpensesByCategory($idUsuario, $inicio, $fin);
 }
 
 /** Presupuesto proyectado frente al gasto real por categoría. */
@@ -225,40 +83,7 @@ function dashboard_presupuesto_por_categoria(
     string $inicio,
     string $fin
 ): array {
-    global $conn;
-
-    $sql = 'CALL sp_dashboard_presupuesto_categoria(?, ?, ?)';
-    $stmt = mysqli_prepare($conn, $sql);
-
-    if (!$stmt) {
-        error_log(mysqli_error($conn));
-        return [];
-    }
-
-    mysqli_stmt_bind_param($stmt, 'iss', $idUsuario, $inicio, $fin);
-
-    if (!mysqli_stmt_execute($stmt)) {
-        error_log(mysqli_stmt_error($stmt));
-        mysqli_stmt_close($stmt);
-        dashboard_liberar_resultados();
-        return [];
-    }
-
-    $resultado = mysqli_stmt_get_result($stmt);
-
-    $filas = [];
-    while ($resultado && ($fila = mysqli_fetch_assoc($resultado))) {
-        $filas[] = [
-            'categoria' => $fila['categoria'],
-            'presupuestado' => (float) $fila['presupuestado'],
-            'gastado' => (float) $fila['gastado'],
-        ];
-    }
-
-    mysqli_stmt_close($stmt);
-    dashboard_liberar_resultados();
-
-    return $filas;
+    return obtener_modelo_dashboard()->getBudgetByCategory($idUsuario, $inicio, $fin);
 }
 
 /**
@@ -266,53 +91,5 @@ function dashboard_presupuesto_por_categoria(
  */
 function dashboard_todos_movimientos(int $idUsuario): array
 {
-    global $conn;
-
-    $sql = "
-        SELECT
-            DATE_FORMAT(m.fecha, '%Y-%m-%d') AS fecha_iso,
-            DATE_FORMAT(m.fecha, '%d/%m/%Y') AS fecha,
-            COALESCE(m.descripcion, r.nombre) AS descripcion,
-            c.nombre AS categoria,
-            r.nombre AS rubro,
-            m.tipo,
-            m.monto
-        FROM movimientos m
-        INNER JOIN rubros r
-            ON r.id_rubro = m.id_rubro
-        INNER JOIN categorias c
-            ON c.id_categoria = r.id_categoria
-        WHERE c.id_usuario = ?
-        ORDER BY m.fecha DESC, m.id_movimiento DESC
-    ";
-
-    $stmt = mysqli_prepare($conn, $sql);
-
-    if (!$stmt) {
-        error_log(mysqli_error($conn));
-        return [];
-    }
-
-    mysqli_stmt_bind_param($stmt, 'i', $idUsuario);
-    mysqli_stmt_execute($stmt);
-
-    $resultado = mysqli_stmt_get_result($stmt);
-
-    $movimientos = [];
-
-    while ($fila = mysqli_fetch_assoc($resultado)) {
-        $movimientos[] = [
-            'fecha_iso' => $fila['fecha_iso'],
-            'fecha' => $fila['fecha'],
-            'descripcion' => $fila['descripcion'],
-            'categoria' => $fila['categoria'],
-            'rubro' => $fila['rubro'],
-            'tipo' => $fila['tipo'],
-            'monto' => (float) $fila['monto']
-        ];
-    }
-
-    mysqli_stmt_close($stmt);
-
-    return $movimientos;
+    return obtener_modelo_dashboard()->getAllMovements($idUsuario);
 }

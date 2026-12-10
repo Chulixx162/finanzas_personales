@@ -38,7 +38,7 @@ La administración del dinero es una de las competencias más importantes en la 
 
 Aunque existen aplicaciones de finanzas personales, muchas son de pago, tienen un nivel de complejidad que desmotiva su uso diario o no permiten distribuir un presupuesto de forma flexible entre varias categorías de gasto. Esto deja a un gran número de personas sin una herramienta sencilla que les permita registrar sus movimientos, planificar su dinero y verificar si están cumpliendo lo que se propusieron.
 
-En respuesta a esta necesidad, el proyecto "Sistema de Gestión Financiera Personal y Presupuestos" propone una aplicación web multiusuario en la que cada persona puede crear su cuenta, registrar gastos, clasificarlos por categorías (alimentación, transporte, educación, entretenimiento, entre otras) y definir presupuestos para períodos determinados. Las categorías no tienen presupuesto propio: cada categoría puede dividirse en rubros y es cada rubro el que cuenta con su propio presupuesto (por ejemplo, dentro de alimentación, los rubros mercado y restaurantes), y el sistema compara automáticamente lo planificado en cada rubro con lo realmente gastado, indicando cuánto se ha consumido y cuánto dinero queda disponible.
+En respuesta a esta necesidad, el proyecto "Sistema de Gestión Financiera Personal y Presupuestos" propone una aplicación web multiusuario en la que cada persona puede crear su cuenta, registrar gastos, clasificarlos por categorías (alimentación, transporte, educación, entretenimiento, entre otras) y definir un presupuesto mensual. Las categorías no tienen presupuesto propio: cada categoría puede dividirse en rubros y es cada rubro el que cuenta con su propio monto proyectado (por ejemplo, dentro de alimentación, los rubros mercado y restaurantes), y el sistema compara automáticamente lo planificado en cada rubro con lo realmente gastado, indicando cuánto se ha consumido y cuánto dinero queda disponible.
 
 #
 
@@ -62,7 +62,7 @@ Esta situación evidencia una brecha entre la necesidad de las personas de contr
 ¿De qué forma se podría implementar una solución web sencilla y multiusuario que permita registrar ingresos y gastos, organizarlos por categorías y compararlos con presupuestos definidos por el propio usuario, para facilitar el control de su economía personal?
 
 # 1.2 PROPÓSITO
-Desarrollar una aplicación web de gestión financiera personal que permita a cada usuario registrar y clasificar sus ingresos y gastos, definir presupuestos por periodo distribuidos entre varios rubros y conocer en todo momento su saldo, su nivel de gasto y el dinero que tiene disponible, con el fin de promover hábitos de ahorro, mejorar la planificación económica y apoyar la toma de decisiones financieras responsables.
+Desarrollar una aplicación web de gestión financiera personal que permita a cada usuario registrar y clasificar sus ingresos y gastos, definir un presupuesto mensual distribuido entre varios rubros y conocer en todo momento su saldo, su nivel de gasto y el dinero que tiene disponible, con el fin de promover hábitos de ahorro, mejorar la planificación económica y apoyar la toma de decisiones financieras responsables.
 
 # 1.3 JUSTIFICACIÓN DEL PROYECTO
 Muchas personas reciben su dinero cada mes y, al llegar el final del periodo, no saben con claridad en qué se fue ni cuánto les queda disponible. No se trata de ganar poco o mucho: aun con ingresos estables, la falta de un registro ordenado hace que los gastos pequeños y frecuentes pasen desapercibidos, que el dinero se agote antes de tiempo y que se recurra al endeudamiento para cubrir necesidades que pudieron planificarse. Esta situación genera estrés, dificulta el ahorro y deja a las personas tomando decisiones económicas sin información.
@@ -83,7 +83,7 @@ Diseñar y desarrollar un sistema web de gestión financiera personal y presupue
 ## 1.4.1 OBJETIVOS ESPECÍFICOS
 1\. Identificar y analizar las necesidades de las personas en cuanto al registro, clasificación y control de sus ingresos y gastos.
 
-2\. Diseñar una base de datos relacional en MySQL compuesta por seis tablas (usuarios, categorias, movimientos, presupuestos, presupuesto_categoria y rubros), con sus llaves primarias, foráneas y restricciones de integridad.
+2\. Diseñar una base de datos relacional en MySQL compuesta por seis tablas (usuarios, categorias, rubros, movimientos, historial_presupuesto y recuperacion_contrasena), con sus llaves primarias, foráneas y restricciones de integridad.
 
 3\. Implementar un módulo de autenticación que permita el registro, inicio y cierre de sesión, garantizando que cada usuario acceda únicamente a su propia información.
 
@@ -91,7 +91,7 @@ Diseñar y desarrollar un sistema web de gestión financiera personal y presupue
 
 5\. Permitir la gestión de categorías para clasificar los movimientos según su naturaleza.
 
-6\. Implementar la creación y administración de presupuestos por periodo, asignando a cada uno las categorías que el usuario necesite mediante la relación N:M (tabla intermedia presupuesto_categoria), sin monto propio, y definiendo dentro de cada categoría rubros con presupuesto propio, cuya suma total no supere el monto total del presupuesto.
+6\. Implementar la definición del presupuesto mensual del usuario y su distribución en rubros dentro de cada categoría, cada uno con su monto proyectado y su periodo, de modo que la suma de los rubros no supere el presupuesto mensual.
 
 7\. Calcular automáticamente el total de ingresos, el total de gastos, el saldo disponible y el porcentaje de ejecución del presupuesto de cada rubro.
 
@@ -101,7 +101,9 @@ Diseñar y desarrollar un sistema web de gestión financiera personal y presupue
 
 10\. Aplicar medidas básicas de seguridad: cifrado de contraseñas, sentencias preparadas y validación de datos de entrada.
 
-11\. Evaluar el funcionamiento del sistema mediante pruebas funcionales y validaciones con usuarios potenciales.
+11\. Organizar el código de la aplicación bajo el paradigma de Programación Orientada a Objetos (POO), aplicando sus cuatro pilares (abstracción, encapsulamiento, herencia y polimorfismo) en las clases que representan las entidades del modelo de datos, el acceso a la base de datos y las reglas de negocio.
+
+12\. Evaluar el funcionamiento del sistema mediante pruebas funcionales y validaciones con usuarios potenciales.
 
 # 1.5 ALCANCE DEL PROYECTO
 El proyecto contempla el diseño y desarrollo de una aplicación web de gestión financiera personal y presupuestos, orientada a personas naturales que desean controlar sus ingresos y gastos.
@@ -112,23 +114,33 @@ Incluye:
 
 2\. Registro de usuarios, inicio y cierre de sesión.
 
-3\. Registro, consulta y modificación de movimientos de tipo ingreso y gasto (sin opción de eliminación por seguridad e integridad referencial entre entidades), con fecha, monto, descripción, categoría y, en los gastos, rubro opcional.
+3\. Registro, consulta y modificación de movimientos de tipo ingreso y gasto (sin opción de eliminación por seguridad e integridad referencial entre entidades), con fecha, monto, descripción y rubro.
 
 4\. Gestión de categorías (crear, consultar, editar y eliminar).
 
-5\. Gestión de presupuestos asociados a un periodo (fecha de inicio y fecha de fin).
+5\. Definición y modificación del presupuesto mensual del usuario.
 
-6\. Asignación de varias categorías a un presupuesto (sin monto propio) y definición de rubros dentro de cada categoría, cada uno con su propio presupuesto, sin que la suma de todos los rubros supere el monto total del presupuesto.
+6\. Definición de rubros dentro de cada categoría, cada uno con su monto proyectado y su periodo (fecha de inicio y fecha de fin), sin que la suma de los rubros supere el presupuesto mensual.
 
 7\. Cálculo y visualización de totales de ingresos, gastos y saldo por periodo.
 
-8\. Comparación entre el monto presupuestado y el gasto real por rubro, indicando valor gastado, valor disponible y si se excedió el presupuesto del rubro.
+8\. Comparación entre el monto proyectado y el gasto real por rubro, indicando valor gastado, valor disponible y si se excedió el monto del rubro.
 
 9\. Filtros de movimientos por rango de fechas, tipo y categoría.
 
 10\. Separación de la información de cada usuario.
 
-11\. Pruebas funcionales y validación del sistema.
+11\. Desarrollo de la lógica del sistema con PHP orientado a objetos, aplicando abstracción, encapsulamiento, herencia y polimorfismo.
+
+12\. Recuperación de contraseña por correo y gestión del perfil del usuario.
+
+13\. Registro y consulta del historial de cambios del presupuesto mensual.
+
+14\. Reportes por categoría con exportación a CSV y PDF.
+
+15\. Consulta y descarga de los manuales del sistema.
+
+16\. Pruebas funcionales y validación del sistema.
 
 No incluye:
 
@@ -148,13 +160,13 @@ Beneficios esperados:
 
 ● Mayor control y claridad sobre los ingresos y gastos personales.
 
-● Mejor planificación financiera mediante presupuestos por periodo.
+● Mejor planificación financiera mediante un presupuesto mensual distribuido en rubros.
 
 ● Detección temprana de excesos de gasto por rubro.
 
 ● Información organizada, histórica y de fácil consulta.
 
-Tecnologías: PHP estructurado (sin frameworks), MySQL, HTML5, CSS3 y entorno de desarrollo local Laragon (Apache, MySQL y PHP).
+Tecnologías: PHP orientado a objetos (POO, sin frameworks), MySQL, HTML5, CSS3 y entorno de desarrollo local Laragon (Apache, MySQL y PHP).
 
 # 1.6 PERSONAL INVOLUCRADO
 El proyecto se desarrollará bajo un esquema colaborativo entre el equipo de desarrollo y el Instructor o cliente que valida los entregables.
@@ -198,24 +210,30 @@ Movimiento: registro de una operación financiera, que puede ser un ingreso o un
 Ingreso: dinero que recibe el usuario (salario, ventas, regalos, etc.).
 Gasto: dinero que el usuario destina a un pago o compra.
 Categoría: clasificación que agrupa movimientos de naturaleza similar (alimentación, transporte, educación, entretenimiento, etc.). La categoría no tiene presupuesto propio.
-Presupuesto: plan de gasto definido por el usuario para un periodo, con un monto total establecido.
-Rubro: subdivisión de una categoría dentro de un presupuesto (por ejemplo, mercado y restaurantes dentro de alimentación). Es el único elemento con presupuesto propio dentro de un presupuesto: la categoría no tiene monto y el presupuesto del periodo se reparte entre los rubros.
-Presupuesto por rubro: monto asignado a un rubro. La suma de los presupuestos de todos los rubros de un presupuesto no puede superar el monto total del presupuesto.
+Presupuesto mensual: monto máximo que el usuario planea gastar al mes; se guarda en su perfil y se distribuye entre sus rubros.
+Rubro: subdivisión de una categoría (por ejemplo, mercado y restaurantes dentro de alimentación), con un monto proyectado y un periodo. Es el único elemento con monto planificado: la categoría no tiene monto y el presupuesto mensual se reparte entre los rubros.
+Monto proyectado: monto asignado a un rubro para su periodo. La suma de los montos proyectados de los rubros vigentes en un mismo mes no puede superar el presupuesto mensual.
 Periodo: intervalo de tiempo delimitado por una fecha de inicio y una fecha de fin (por ejemplo, un mes).
 Saldo: diferencia entre el total de ingresos y el total de gastos de un periodo.
 Saldo disponible del presupuesto: diferencia entre el monto presupuestado y el monto gastado.
 Ejecución presupuestal: porcentaje del presupuesto de un rubro que ya ha sido consumido.
 Gasto hormiga: gasto pequeño y frecuente que pasa desapercibido pero que, acumulado, representa un valor importante.
 Sesión: mecanismo por el cual el sistema identifica a un usuario autenticado durante su navegación.
-Relación muchos a muchos (N:M): relación en la que un registro de una tabla puede asociarse con varios registros de otra y viceversa; se implementa mediante una tabla intermedia.
-Tabla intermedia: tabla que resuelve una relación N:M; en este proyecto, presupuesto_categoria.
 Educación financiera: conocimientos y hábitos que permiten administrar el dinero de forma responsable.
+Programación Orientada a Objetos (POO): paradigma de programación que organiza el código en clases y objetos que combinan datos (atributos) y comportamiento (métodos). Se apoya en cuatro pilares: abstracción, encapsulamiento, herencia y polimorfismo.
+Clase: plantilla que define los atributos y métodos de un tipo de objeto (por ejemplo, Usuario, Movimiento o Rubro).
+Objeto: instancia concreta de una clase, con valores propios en sus atributos.
+Abstracción: representar solo las características esenciales de una entidad, ocultando los detalles de implementación; en PHP se logra con clases abstractas e interfaces.
+Encapsulamiento: proteger los datos de un objeto declarando sus atributos como privados o protegidos y permitiendo su acceso solo mediante métodos.
+Herencia: mecanismo por el cual una clase hija reutiliza los atributos y métodos de una clase padre.
+Polimorfismo: capacidad de que objetos de distintas clases respondan de forma diferente a un mismo método (por ejemplo, mediante la sobrescritura de métodos de una clase padre).
 
 Laragon: entorno de desarrollo local para Windows que integra un servidor web (Apache o Nginx), un gestor de base de datos (MySQL o MariaDB) y PHP, permitiendo ejecutar aplicaciones web en el equipo del desarrollador.
 
 ## 2. Acrónimos
 
 PHP: Hypertext Preprocessor.
+POO: Programación Orientada a Objetos.
 SQL: Structured Query Language (Lenguaje de Consulta Estructurada).
 BD: Base de Datos.
 HTML: HyperText Markup Language.
@@ -225,6 +243,7 @@ CRUD: Create, Read, Update, Delete (crear, consultar, actualizar y eliminar).
 PK: Primary Key (llave primaria).
 FK: Foreign Key (llave foránea).
 XSS: Cross-Site Scripting.
+CSRF: Cross-Site Request Forgery (falsificación de petición en sitios cruzados).
 COP: Peso colombiano.
 UI: User Interface (Interfaz de Usuario).
 UX: User Experience (Experiencia de Usuario).
@@ -263,7 +282,7 @@ OWASP Foundation. OWASP Top 10 – Web Application Security Risks. https://owasp
 # 1.9 RESUMEN
 El proyecto "Sistema de Gestión Financiera Personal y Presupuestos" consiste en el desarrollo de una aplicación web orientada a que cada persona pueda controlar sus ingresos y gastos de forma organizada. Surge ante la falta de control financiero formal de muchas personas, que registran su dinero de manera informal, desconocen en qué lo gastan y no cuentan con límites claros ni con una forma objetiva de comparar lo planificado con lo realmente gastado.
 
-El sistema permite a los usuarios crear una cuenta, iniciar sesión y registrar sus movimientos clasificándolos por categorías como alimentación, transporte, educación o entretenimiento. Además, permite crear presupuestos para períodos determinados y asignarles categorías, que se dividen en rubros; solo los rubros tienen presupuesto propio. Para ello, la base de datos se compone de seis tablas (usuarios, movimientos, categorias, presupuestos, presupuesto_categoria y rubros), donde presupuesto_categoria resuelve la relación muchos a muchos entre presupuestos y categorías (sin almacenar montos), y rubros contiene el presupuesto de cada división de una categoría asignada.
+El sistema permite a los usuarios crear una cuenta, iniciar sesión y registrar sus movimientos, que se clasifican en rubros agrupados por categorías como alimentación, transporte, educación o entretenimiento. Además, permite definir un presupuesto mensual y distribuirlo entre rubros, cada uno con su monto proyectado y su periodo; solo los rubros tienen monto planificado. Para ello, la base de datos se compone de seis tablas (usuarios, categorias, rubros, movimientos, historial_presupuesto y recuperacion_contrasena): el presupuesto mensual se guarda en la tabla usuarios, cada rubro pertenece a una categoría y cada movimiento pertenece a un rubro.
 
 A partir de la información registrada, el sistema calcula ingresos, gastos, saldos y la ejecución del presupuesto de cada rubro, y permite filtrar los movimientos por fecha, tipo y categoría. Con ello se espera que los usuarios mejoren su planificación económica, detecten oportunamente los excesos de gasto y desarrollen hábitos de ahorro, mediante una herramienta sencilla, de bajo costo y accesible desde el navegador.
 
@@ -276,9 +295,43 @@ El sistema funciona como una aplicación web de arquitectura cliente-servidor y 
 
 ● Capa de presentación: páginas HTML con estilos CSS (formularios, tablas, listados y paneles de resumen).
 
-● Capa de lógica de negocio: scripts PHP que gestionan autenticación, sesiones, validaciones y cálculos de ingresos, gastos, saldos y ejecución presupuestal.
+● Capa de lógica de negocio: clases PHP (POO) que gestionan autenticación, sesiones, validaciones y cálculos de ingresos, gastos, saldos y ejecución presupuestal.
 
 ● Capa de datos: base de datos MySQL con seis tablas relacionadas.
+
+Organización del código (POO). La lógica de negocio se implementa con clases PHP, cada una con una responsabilidad definida y alojada en su propio archivo:
+
+● Database: encapsula la conexión a MySQL y es reutilizada por los modelos.
+
+● SessionManager: encapsula el manejo de $_SESSION y de las cookies de sesión (inicio, expiración y cierre).
+
+● MailService: encapsula PHPMailer y la configuración SMTP para el envío de correos (recuperación de contraseña).
+
+● DocumentService: gestiona la consulta y descarga de los manuales del sistema.
+
+● Router: recibe la URL de cada petición y la dirige al controlador y método correspondientes.
+
+● BaseModel (clase abstracta): define las operaciones comunes de acceso a datos mediante consultas preparadas. De ella heredan los modelos UserModel, CategoryModel, RubroModel, TransactionModel, BudgetModel (presupuesto mensual e historial_presupuesto) y PasswordResetModel (tabla recuperacion_contrasena), además de los modelos de consulta del panel de resumen.
+
+● Movimiento (clase abstracta): define la estructura común de un movimiento financiero y sus métodos abstractos; no puede instanciarse directamente. De ella heredan Ingreso y Gasto.
+
+● Otras entidades: Usuario, Categoria, Rubro, HistorialPresupuesto y RecuperacionContrasena, con sus atributos encapsulados y validados.
+
+● ExportadorInterface (interfaz): define el método exportar(...), implementado por CsvExporter y PdfExporter; la clase ReportExporter los utiliza para generar los reportes.
+
+● BaseController (clase abstracta): agrupa las tareas comunes de los controladores (renderizar vistas, responder en JSON y redirigir). De ella heredan AuthController, ProfileController, CategoryController, RubroController, TransactionController, BudgetController y los demás controladores del sistema.
+
+Aplicación de los cuatro pilares de la POO:
+
+● Abstracción: Movimiento, BaseModel y BaseController son clases abstractas que definen lo esencial y obligan a las subclases a implementar los métodos que les corresponden; ExportadorInterface define el contrato de exportación de reportes.
+
+● Encapsulamiento: los atributos de las entidades son privados o protegidos y se validan en el constructor, los getters y los setters; Database, SessionManager y MailService ocultan los detalles de la conexión, de la sesión y del envío de correos.
+
+● Herencia: Ingreso y Gasto extienden Movimiento; todos los modelos extienden BaseModel y todos los controladores extienden BaseController.
+
+● Polimorfismo: Ingreso y Gasto implementan de forma distinta los mismos métodos de Movimiento (por ejemplo, obtenerImpactoBalance() devuelve +monto en Ingreso y −monto en Gasto), lo que permite calcular el saldo tratando ambos tipos de manera uniforme, sin condicionales por tipo. Además, CsvExporter y PdfExporter implementan de forma distinta el método exportar() de ExportadorInterface (polimorfismo mediante interfaces).
+
+Las vistas de la capa de presentación no contienen consultas SQL ni reglas de negocio: el enrutador dirige cada petición a su controlador, el controlador usa los modelos y entregan los resultados a las vistas.
 
 El sistema interactúa con el entorno mediante las siguientes interfaces:
 
@@ -286,35 +339,35 @@ El sistema interactúa con el entorno mediante las siguientes interfaces:
 
 ● Interfaz de hardware: funciona en dispositivos convencionales, sin requerir hardware especializado.
 
-● Interfaz de software: el servidor utiliza Apache y PHP provistos por Laragon, y se comunica con MySQL mediante sentencias preparadas (mysqli o PDO). No se integra con APIs de terceros, bancos ni pasarelas de pago.
+● Interfaz de software: el servidor utiliza Apache y PHP provistos por Laragon, y se comunica con MySQL mediante sentencias preparadas y procedimientos almacenados invocados con parámetros (mysqli o PDO), ejecutados desde las clases de acceso a datos. No se integra con APIs de terceros, bancos ni pasarelas de pago; el único servicio externo es el servidor de correo SMTP (mediante PHPMailer), usado para la recuperación de contraseña.
 
 ● Interfaz de comunicaciones: utiliza el protocolo HTTP/HTTPS para la comunicación entre el navegador, el servidor y la base de datos.
 
 Modelo de datos general. La base de datos está compuesta por seis tablas:
 
-● usuarios: datos de acceso de cada persona registrada (identificador, nombre, correo y contraseña cifrada).
+● usuarios: datos de cada persona registrada (identificador, nombre, correo, contraseña cifrada, fecha de registro y presupuesto mensual).
 
-● categorias: clasificaciones de los movimientos (identificador, nombre y usuario propietario).
+● categorias: clasificaciones que agrupan rubros (identificador, usuario propietario, nombre y descripción).
 
-● movimientos: cada ingreso o gasto (identificador, usuario, categoría, rubro (opcional, solo para gastos), tipo, monto, fecha y descripción).
+● rubros: subdivisiones de una categoría, cada una con su monto proyectado y su periodo; es la única tabla que almacena montos planificados (identificador, categoría, nombre, monto proyectado, fecha de inicio y fecha de fin).
 
-● presupuestos: presupuestos por periodo (identificador, usuario, nombre, monto total, fecha de inicio y fecha de fin).
+● movimientos: cada ingreso o gasto (identificador, rubro, tipo, monto, fecha y descripción).
 
-● presupuesto_categoria: tabla intermedia que resuelve la relación N:M entre presupuestos y categorías (identificador del presupuesto e identificador de la categoría). No almacena montos: las categorías no tienen presupuesto propio.
+● historial_presupuesto: registro de los cambios del presupuesto mensual de un usuario (identificador, usuario, presupuesto anterior, presupuesto nuevo y fecha del cambio).
 
-● rubros: subdivisiones de una categoría dentro de un presupuesto, cada una con su propio presupuesto; es la única tabla que almacena montos presupuestados (identificador, presupuesto, categoría, nombre y monto del rubro).
+● recuperacion_contrasena: solicitudes de restablecimiento de contraseña (identificador, usuario, hash del token, fecha de expiración, fecha de uso y fecha de creación). El token nunca se guarda en texto plano.
 
 Relaciones principales:
 
-● Un usuario tiene muchos movimientos, muchas categorías y muchos presupuestos (1:N).
+● Un usuario tiene muchas categorías (1:N).
 
-● Una categoría puede clasificar muchos movimientos (1:N).
+● Una categoría puede dividirse en muchos rubros (1:N). Solo los rubros tienen monto planificado: la suma de los montos proyectados de los rubros vigentes en un mismo mes no puede superar el presupuesto mensual del usuario.
 
-● Un presupuesto puede incluir muchas categorías y una categoría puede estar en muchos presupuestos (N:M), resuelto mediante presupuesto_categoria.
+● Un rubro puede tener muchos movimientos (1:N). El gasto real de un rubro se calcula con los movimientos de tipo gasto asociados a él. El usuario de un movimiento se determina a través de su rubro y su categoría.
 
-● Una categoría asignada a un presupuesto (registro de presupuesto_categoria) puede dividirse en muchos rubros (1:N). Solo los rubros tienen presupuesto: la suma de los montos de todos los rubros de un presupuesto no puede superar el monto total de ese presupuesto.
+● Un usuario puede tener muchos registros de historial de presupuesto (1:N): cada cambio de su presupuesto mensual queda guardado en historial_presupuesto.
 
-● Un rubro puede asociarse opcionalmente a muchos movimientos de tipo gasto (1:N). El gasto real de un rubro se calcula con los movimientos de tipo gasto asociados a él.
+● Un usuario puede tener muchas solicitudes de recuperación de contraseña (1:N).
 
 Funciones principales del producto:
 
@@ -324,11 +377,19 @@ Funciones principales del producto:
 
 ● Gestión de categorías.
 
-● Gestión de presupuestos, asignación de categorías y asignación de montos por rubro.
+● Gestión del presupuesto mensual y de los rubros con su monto proyectado.
 
 ● Consultas con filtros por fecha, tipo y categoría.
 
 ● Cálculo de totales, saldos y comparación entre lo presupuestado y lo gastado.
+
+● Recuperación de contraseña por correo y gestión del perfil del usuario.
+
+● Historial de cambios del presupuesto mensual.
+
+● Reportes por categoría con exportación a CSV y PDF.
+
+● Consulta y descarga de los manuales del sistema.
 
 #
 
@@ -343,7 +404,7 @@ Educación: nivel educativo variado (básico en adelante); no se exige formació
 Experiencia técnica: nivel básico en el uso de internet y diligenciamiento de formularios.
 Habilidades específicas: comprender conceptos básicos como ingreso, gasto y presupuesto; registrar información de forma oportuna y consultar sus resúmenes.
 Frecuencia de uso: diaria o semanal.
-Permisos: gestionar únicamente su propia información (movimientos, categorías y presupuestos).
+Permisos: gestionar únicamente su propia información (movimientos, categorías, rubros y presupuesto mensual).
 
 ## 2. Visitante
 
@@ -374,13 +435,13 @@ Observaciones:
 # 2.3 RESTRICCIONES
 El desarrollo y despliegue del sistema están sujetos a las siguientes limitaciones:
 
-● Restricciones tecnológicas: se desarrolla con PHP estructurado (sin frameworks), MySQL, HTML y CSS. El acceso a la base de datos se realiza mediante sentencias preparadas (mysqli o PDO).
+● Restricciones tecnológicas: se desarrolla con PHP 8.0 o superior bajo el paradigma de Programación Orientada a Objetos (POO), sin frameworks, MySQL, HTML y CSS. El acceso a la base de datos se realiza mediante sentencias preparadas (mysqli o PDO) desde las clases de acceso a datos.
 
-● Restricciones de diseño: la base de datos se compone exactamente de seis tablas, con llaves primarias y foráneas e integridad referencial. La relación entre presupuestos y categorías se implementa obligatoriamente mediante la tabla intermedia presupuesto_categoria, y los rubros se almacenan en la tabla rubros, vinculados a una categoría asignada a un presupuesto. La tabla presupuesto_categoria no almacena montos, porque solo los rubros tienen presupuesto. Los movimientos de tipo gasto pueden referenciar opcionalmente un rubro mediante una llave foránea (rubro_id) en la tabla movimientos, sin agregar tablas.
+● Restricciones de diseño: la base de datos se compone exactamente de seis tablas, con llaves primarias y foráneas e integridad referencial. El presupuesto mensual se almacena en la tabla usuarios; los rubros se almacenan en la tabla rubros, vinculados a una categoría, y son los únicos con monto planificado. Todo movimiento se asocia a un rubro. El historial de cambios del presupuesto se almacena en historial_presupuesto y los tokens de recuperación de contraseña solo se almacenan como hash en recuperacion_contrasena.
 
 ● Manejo de montos: todos los valores monetarios se manejan en una única moneda (COP) y con tipo de dato decimal para evitar errores de redondeo.
 
-● Seguridad: las contraseñas deben almacenarse cifradas (por ejemplo, con password_hash de PHP) y nunca en texto plano; todas las páginas internas deben verificar una sesión activa; cada usuario solo puede consultar, modificar o eliminar sus propios registros; los datos de entrada deben validarse y sanearse en el servidor para prevenir inyección SQL y XSS. Por motivos de seguridad, auditoría e integridad de las relaciones entre entidades (usuarios, categorías, presupuestos y rubros), el sistema permite modificar los movimientos registrados pero no permite su eliminación.
+● Seguridad: las contraseñas deben almacenarse cifradas (por ejemplo, con password_hash de PHP) y nunca en texto plano; todas las páginas internas deben verificar una sesión activa; cada usuario solo puede consultar, modificar o eliminar sus propios registros; los datos de entrada deben validarse y sanearse en el servidor para prevenir inyección SQL y XSS. Por motivos de seguridad, auditoría e integridad de las relaciones entre entidades (usuarios, categorías y rubros), el sistema permite modificar los movimientos registrados pero no permite su eliminación.
 
 ● Normativa legal: el sistema debe respetar la Ley 1581 de 2012 sobre protección de datos personales, tratando de forma responsable la información de los usuarios registrados.
 
@@ -388,7 +449,7 @@ El desarrollo y despliegue del sistema están sujetos a las siguientes limitacio
 
 ● Entorno de ejecución: el sistema se desarrolla y se ejecuta en un entorno local con Laragon, que provee Apache, MySQL (o MariaDB) y PHP. No se contempla en esta versión su despliegue en servidores de producción.
 
-● Alcance y proyecto: se desarrolla como proyecto académico, con un cronograma y un equipo limitado; no incluye reportes exportables, gráficos avanzados, aplicación móvil ni integración con entidades financieras.
+● Alcance y proyecto: se desarrolla como proyecto académico, con un cronograma y un equipo limitado; no incluye gráficos avanzados, aplicación móvil ni integración con entidades financieras.
 
 # 2.4 SUPOSICIONES Y DEPENDENCIAS
 A diferencia de las restricciones, estas son condiciones que se espera que se cumplan para que el sistema funcione correctamente, pero que no dependen directamente del equipo de desarrollo.
@@ -405,11 +466,11 @@ A diferencia de las restricciones, estas son condiciones que se espera que se cu
 
 ● Se asume que todos los montos se expresan en pesos colombianos (COP).
 
-● Se asume que un presupuesto corresponde a un periodo definido por una fecha de inicio y una de fin, y que la suma de los presupuestos de todos sus rubros no puede superar el monto total del presupuesto.
+● Se asume que el presupuesto mensual es un monto único por usuario y que la suma de los montos proyectados de los rubros vigentes en un mismo mes no puede superar ese monto.
 
-● Se asume que cada rubro pertenece a una categoría asignada a un presupuesto y que es el único nivel con presupuesto propio: las categorías solo agrupan rubros y no tienen monto.
+● Se asume que cada rubro pertenece a una categoría, tiene un periodo definido por una fecha de inicio y una de fin, y es el único nivel con monto planificado: las categorías solo agrupan rubros y no tienen monto.
 
-● Se asume que el gasto real de un rubro dentro de un presupuesto se calcula con los movimientos de tipo gasto asociados a ese rubro cuya fecha esté dentro del periodo del presupuesto.
+● Se asume que el gasto real de un rubro se calcula con los movimientos de tipo gasto asociados a ese rubro cuya fecha esté dentro del periodo del rubro.
 
 ● Se asume que el equipo donde se ejecuta el sistema tiene instalado Laragon con PHP y las extensiones necesarias para conectarse a MySQL (mysqli o PDO) habilitadas.
 
@@ -462,7 +523,7 @@ Las categorías son propias de cada usuario y existe un solo rol dentro de la ap
 
 ## 3.1.3 Interfaz de Software
 
-● Servidor web Apache y PHP estructurado, provistos por Laragon.
+● Servidor web Apache y PHP (con Programación Orientada a Objetos), provistos por Laragon.
 
 ● Base de datos MySQL (o MariaDB) accedida mediante mysqli o PDO con sentencias preparadas.
 
@@ -470,7 +531,7 @@ Las categorías son propias de cada usuario y existe un solo rol dentro de la ap
 
 ● Manejo de sesiones mediante las sesiones nativas de PHP.
 
-● No se integra con APIs, servicios en la nube, bancos ni pasarelas de pago.
+● No se integra con APIs, servicios en la nube, bancos ni pasarelas de pago. El único servicio externo es el servidor de correo SMTP, usado mediante PHPMailer para la recuperación de contraseña.
 
 ## 3.1.4 Interfaz de Comunicación
 
@@ -497,14 +558,14 @@ Historia: Como usuario, quiero cerrar mi sesión, para que nadie más acceda a m
 Criterios de Aceptación: Al cerrar sesión se destruye la sesión y las páginas internas dejan de ser accesibles sin volver a autenticarse.
 
 HU-4: Registrar ingresos
-Historia: Como usuario, quiero registrar el dinero que recibo indicando fecha, monto, descripción y categoría, para llevar el control de mis entradas.
+Historia: Como usuario, quiero registrar el dinero que recibo indicando fecha, monto, descripción y rubro, para llevar el control de mis entradas.
 
-Criterios de Aceptación: El movimiento se guarda con tipo "ingreso". El monto debe ser mayor a cero y la fecha es obligatoria.
+Criterios de Aceptación: El movimiento se guarda con tipo "ingreso". El monto debe ser mayor a cero, la fecha es obligatoria y el rubro es obligatorio.
 
 HU-5: Registrar gastos
-Historia: Como usuario, quiero registrar mis gastos indicando fecha, monto, descripción y categoría, para saber en qué se va mi dinero.
+Historia: Como usuario, quiero registrar mis gastos indicando fecha, monto, descripción y rubro, para saber en qué se va mi dinero.
 
-Criterios de Aceptación: El movimiento se guarda con tipo "gasto". El monto debe ser mayor a cero y la categoría es obligatoria. Opcionalmente puede asociarse a un rubro de esa categoría, cuyo presupuesto cubra la fecha del gasto.
+Criterios de Aceptación: El movimiento se guarda con tipo "gasto". El monto debe ser mayor a cero y el rubro es obligatorio. La fecha debe estar dentro del periodo del rubro.
 
 HU-6: Consultar movimientos
 Historia: Como usuario, quiero ver el listado de mis movimientos ordenados del más reciente al más antiguo, para revisar mi historial.
@@ -527,34 +588,34 @@ Historia: Como usuario, quiero filtrar mis movimientos por rango de fechas, tipo
 Criterios de Aceptación: Los filtros pueden combinarse y el listado y los totales se actualizan según los filtros aplicados.
 
 HU-10: Gestionar categorías
-Historia: Como usuario, quiero crear, editar y eliminar categorías (alimentación, transporte, educación, entretenimiento, etc.), para clasificar mis movimientos a mi manera.
+Historia: Como usuario, quiero crear, editar y eliminar categorías (alimentación, transporte, educación, entretenimiento, etc.), para agrupar mis rubros a mi manera.
 
-Criterios de Aceptación: No se permiten nombres duplicados dentro de las categorías del mismo usuario. No se puede eliminar una categoría que tenga movimientos o presupuestos asociados.
+Criterios de Aceptación: No se permiten nombres duplicados dentro de las categorías del mismo usuario. No se puede eliminar una categoría que tenga rubros asociados.
 
-HU-11: Crear presupuesto
-Historia: Como usuario, quiero crear un presupuesto con nombre, monto total, fecha de inicio y fecha de fin, para planificar cuánto dinero voy a gastar en un periodo.
+HU-11: Definir presupuesto mensual
+Historia: Como usuario, quiero definir mi presupuesto mensual, para saber cuánto dinero puedo gastar al mes.
 
-Criterios de Aceptación: La fecha de fin debe ser posterior o igual a la de inicio y el monto total debe ser mayor a cero.
+Criterios de Aceptación: El monto debe ser numérico y mayor a cero. Mientras no se defina, no se pueden crear rubros.
 
-HU-12: Asignar categorías a un presupuesto
-Historia: Como usuario, quiero asignar a un presupuesto las categorías en las que voy a gastar (por ejemplo, alimentación, transporte y educación), para organizar mi planificación por tipo de gasto.
+HU-12: Modificar presupuesto mensual
+Historia: Como usuario, quiero modificar mi presupuesto mensual cuando cambien mis ingresos o necesidades, para mantener mi planificación al día.
 
-Criterios de Aceptación: Se pueden asignar varias categorías a un presupuesto y una categoría puede estar en varios presupuestos. No se repite la misma categoría dentro de un presupuesto. La categoría no tiene monto propio: el dinero se asigna únicamente a través de sus rubros (HU-13).
+Criterios de Aceptación: El nuevo monto debe ser mayor a cero y no puede ser menor a la suma de los montos proyectados de mis rubros. Cada cambio queda registrado en el historial.
 
 HU-13: Definir rubros con presupuesto dentro de una categoría
-Historia: Como usuario, quiero dividir una categoría de un presupuesto en rubros y asignar a cada uno su propio presupuesto (por ejemplo, en alimentación: \$250.000 para mercado y \$150.000 para restaurantes), para detallar en qué se distribuye mi dinero.
+Historia: Como usuario, quiero dividir una categoría en rubros y asignar a cada uno un monto proyectado y un periodo (por ejemplo, en alimentación: \$250.000 para mercado y \$150.000 para restaurantes), para detallar en qué se distribuye mi dinero.
 
-Criterios de Aceptación: Cada rubro pertenece a una categoría asignada al presupuesto y tiene nombre y monto mayor a cero. No se repite el nombre de un rubro dentro de la misma categoría. La suma de los presupuestos de todos los rubros de un presupuesto no puede superar el monto total del presupuesto; si lo supera, el sistema no guarda el cambio y muestra un mensaje de error. Una suma igual al monto total es válida. El sistema muestra el monto que aún no se ha distribuido.
+Criterios de Aceptación: Cada rubro pertenece a una categoría y tiene nombre, monto mayor a cero, fecha de inicio y fecha de fin (la de fin no puede ser anterior a la de inicio). No se repite el nombre de un rubro dentro de la misma categoría. La suma de los montos proyectados de los rubros vigentes en un mismo mes no puede superar el presupuesto mensual; si lo supera, el sistema no guarda el cambio y muestra un mensaje de error. Una suma igual al presupuesto es válida. El sistema muestra el monto que aún no se ha distribuido.
 
-HU-14: Editar y eliminar presupuestos
-Historia: Como usuario, quiero modificar o eliminar presupuestos y sus categorías y rubros asignados, para ajustar mi planificación cuando cambien mis necesidades.
+HU-14: Editar y eliminar rubros
+Historia: Como usuario, quiero modificar o eliminar mis rubros, para ajustar mi planificación cuando cambien mis necesidades.
 
-Criterios de Aceptación: Al eliminar un presupuesto se eliminan también sus asignaciones de categorías y sus rubros, sin eliminar los movimientos registrados; los que estaban asociados a un rubro eliminado quedan sin rubro.
+Criterios de Aceptación: Al editar un rubro se aplica la misma validación de la suma de rubros. No se puede eliminar un rubro que tenga movimientos asociados.
 
 HU-15: Comparar presupuesto contra gasto real por rubro
-Historia: Como usuario, quiero ver por cada rubro de un presupuesto cuánto planifiqué, cuánto he gastado y cuánto me queda, para saber si voy bien en mi plan.
+Historia: Como usuario, quiero ver por cada rubro cuánto planifiqué, cuánto he gastado y cuánto me queda, para saber si voy bien en mi plan.
 
-Criterios de Aceptación: Por cada rubro se muestra el monto presupuestado, gastado, disponible y el porcentaje de ejecución. El gasto real de un rubro considera solo movimientos de tipo gasto asociados a ese rubro dentro del periodo del presupuesto. La categoría solo agrupa sus rubros: no tiene presupuesto ni porcentaje de ejecución propios.
+Criterios de Aceptación: Por cada rubro se muestra el monto proyectado, gastado, disponible y el porcentaje de ejecución. El gasto real de un rubro considera solo movimientos de tipo gasto asociados a ese rubro dentro de su periodo. La categoría solo agrupa sus rubros: no tiene presupuesto ni porcentaje de ejecución propios.
 
 HU-16: Alerta de presupuesto de rubro excedido
 Historia: Como usuario, quiero que el sistema me indique cuando un rubro está cerca de su presupuesto o ya lo superó, para corregir mis hábitos de gasto a tiempo.
@@ -571,10 +632,35 @@ Historia: Como usuario, quiero que nadie más pueda ver ni modificar mis datos, 
 
 Criterios de Aceptación: Las páginas internas redirigen al inicio de sesión si no hay sesión activa, y cualquier intento de acceder a registros de otro usuario es rechazado.
 
+HU-19: Recuperar contraseña
+Historia: Como usuario que olvidó su contraseña, quiero recibir un correo para restablecerla, para recuperar el acceso a mi cuenta.
+
+Criterios de Aceptación: El sistema envía al correo registrado un enlace o código temporal de un solo uso con vigencia limitada. La nueva contraseña cumple las reglas de validación y se almacena cifrada. El mensaje mostrado es el mismo exista o no el correo en el sistema.
+
+HU-20: Gestionar perfil
+Historia: Como usuario, quiero consultar y editar mis datos personales y cambiar mi contraseña, para mantener mi cuenta actualizada.
+
+Criterios de Aceptación: El usuario puede modificar su nombre, correo y contraseña. El correo debe seguir siendo único y, para cambiar la contraseña, se solicita la contraseña actual.
+
+HU-21: Consultar el historial de cambios del presupuesto
+Historia: Como usuario, quiero ver los cambios que he hecho a mi presupuesto mensual, para saber cuándo y de qué monto a qué monto se modificó.
+
+Criterios de Aceptación: Cada cambio del presupuesto mensual queda registrado con el presupuesto anterior, el presupuesto nuevo y la fecha del cambio. El historial se muestra del más reciente al más antiguo y no puede editarse ni eliminarse.
+
+HU-22: Generar y exportar reportes
+Historia: Como usuario, quiero generar un reporte de mis gastos por categoría en un periodo y exportarlo, para analizarlo o guardarlo fuera del sistema.
+
+Criterios de Aceptación: El reporte se muestra en pantalla y puede exportarse en formato CSV o PDF con la misma información. Incluye únicamente los datos del usuario autenticado.
+
+HU-23: Consultar manuales del sistema
+Historia: Como usuario, quiero ver y descargar los manuales del sistema, para aprender a usar la aplicación.
+
+Criterios de Aceptación: El usuario autenticado ve el listado de manuales disponibles y puede abrir o descargar cada uno. No puede subir, modificar ni eliminar documentos.
+
 #
 
 # 3.3 REQUERIMIENTOS FUNCIONALES (RF)
-Los requerimientos funcionales se agrupan por módulo, siguiendo la estructura de la base de datos (usuarios, categorias, movimientos, presupuestos, presupuesto_categoria y rubros).
+Los requerimientos funcionales se agrupan por módulo, siguiendo la estructura de la base de datos (usuarios, categorias, rubros, movimientos, historial_presupuesto y recuperacion_contrasena).
 
 RF-01 Gestión de usuarios y autenticación
 
@@ -585,6 +671,10 @@ RF-01 Gestión de usuarios y autenticación
 ● ERF-01.3 Cerrar sesión
 
 ● ERF-01.4 Controlar acceso a páginas internas
+
+● ERF-01.5 Recuperar contraseña
+
+● ERF-01.6 Gestionar perfil
 
 RF-02 Gestión de categorías
 
@@ -606,25 +696,19 @@ RF-03 Gestión de movimientos
 
 ● ERF-03.4 Restricción de eliminación de movimientos
 
-RF-04 Gestión de presupuestos
+RF-04 Gestión del presupuesto mensual
 
-● ERF-04.1 Crear presupuesto
+● ERF-04.1 Definir presupuesto mensual
 
-● ERF-04.2 Consultar presupuestos
+● ERF-04.2 Consultar presupuesto mensual
 
-● ERF-04.3 Editar presupuesto
+● ERF-04.3 Modificar presupuesto mensual
 
-● ERF-04.4 Eliminar presupuesto
+● ERF-04.4 Registrar y consultar el historial de cambios del presupuesto
 
-RF-05 Asignación de categorías a presupuestos (relación N:M)
+RF-05 Distribución del presupuesto mensual
 
-● ERF-05.1 Asignar categoría a un presupuesto
-
-● ERF-05.2 Consultar categorías asignadas a un presupuesto
-
-● ERF-05.3 Quitar categoría de un presupuesto
-
-● ERF-05.4 Calcular la distribución del presupuesto
+● ERF-05.1 Calcular la distribución del presupuesto mensual
 
 RF-06 Gestión de rubros
 
@@ -636,7 +720,7 @@ RF-06 Gestión de rubros
 
 ● ERF-06.4 Eliminar rubro
 
-● ERF-06.5 Validar la suma de los rubros de un presupuesto
+● ERF-06.5 Validar la suma de los rubros contra el presupuesto mensual
 
 RF-07 Filtros y consultas
 
@@ -658,6 +742,8 @@ RF-08 Cálculos y resumen financiero
 
 ● ERF-08.5 Mostrar panel de resumen
 
+● ERF-08.6 Generar y exportar reportes por categoría
+
 RF-09 Seguridad y validación de datos
 
 ● ERF-09.1 Cifrar contraseñas
@@ -667,6 +753,14 @@ RF-09 Seguridad y validación de datos
 ● ERF-09.3 Validar y sanear datos de entrada
 
 ● ERF-09.4 Aislar la información por usuario
+
+● ERF-09.5 Proteger formularios contra CSRF
+
+RF-10 Consulta de manuales del sistema
+
+● ERF-10.1 Listar manuales
+
+● ERF-10.2 Visualizar y descargar manual
 
 RF-01: Gestión de usuarios y autenticación
 
@@ -710,6 +804,26 @@ ERF-01.4: Controlar acceso a páginas internas
 
 ● Criterio de Aceptación: Todas las páginas internas ejecutan la verificación de sesión antes de procesar cualquier dato. Un visitante solo puede acceder a las páginas de registro e inicio de sesión.
 
+ERF-01.5: Recuperar contraseña
+
+● Descripción: Permite restablecer la contraseña olvidada mediante un correo enviado por el sistema.
+
+● Entrada: Correo electrónico registrado y, después, la nueva contraseña con su confirmación.
+
+● Salida: Correo con un enlace o código temporal de un solo uso y confirmación del cambio de contraseña.
+
+● Criterio de Aceptación: El mensaje mostrado es el mismo exista o no el correo en el sistema. El token se genera de forma aleatoria y se almacena únicamente como hash en la tabla recuperacion_contrasena, con su fecha de expiración; al usarse se registra la fecha de uso y deja de servir. La nueva contraseña se valida y se almacena con password_hash. El envío del correo se realiza mediante MailService.
+
+ERF-01.6: Gestionar perfil
+
+● Descripción: Permite al usuario consultar y editar sus datos personales y cambiar su contraseña.
+
+● Entrada: Nombre, correo y, si desea cambiarla, contraseña actual y nueva contraseña.
+
+● Salida: Datos actualizados o mensajes de error de validación.
+
+● Criterio de Aceptación: El correo debe seguir siendo único y con formato válido. Para cambiar la contraseña se verifica la actual y la nueva se almacena cifrada. Cada usuario solo puede ver y editar su propio perfil.
+
 RF-02: Gestión de categorías
 
 ERF-02.1: Crear categoría
@@ -740,7 +854,7 @@ ERF-02.3: Editar categoría
 
 ● Salida: Categoría actualizada y confirmación.
 
-● Criterio de Aceptación: El nuevo nombre no puede duplicar otra categoría del mismo usuario. El cambio se refleja en todos los movimientos y presupuestos asociados.
+● Criterio de Aceptación: El nuevo nombre no puede duplicar otra categoría del mismo usuario. El cambio se refleja en todos los rubros y movimientos asociados.
 
 ERF-02.4: Eliminar categoría
 
@@ -750,7 +864,7 @@ ERF-02.4: Eliminar categoría
 
 ● Salida: Categoría eliminada y confirmación, o mensaje de que no es posible eliminarla.
 
-● Criterio de Aceptación: Si la categoría tiene movimientos o presupuestos asociados, el sistema impide la eliminación e informa el motivo, preservando la integridad referencial.
+● Criterio de Aceptación: Si la categoría tiene rubros asociados, el sistema impide la eliminación e informa el motivo, preservando la integridad referencial.
 
 RF-03: Gestión de movimientos
 
@@ -758,11 +872,11 @@ ERF-03.1: Registrar movimiento
 
 ● Descripción: Permite registrar un ingreso o un gasto.
 
-● Entrada: Tipo (ingreso o gasto), monto, fecha, descripción, categoría y rubro (opcional, solo para gastos).
+● Entrada: Tipo (ingreso o gasto), monto, fecha, descripción y rubro.
 
-● Salida: Movimiento almacenado en la tabla movimientos asociado al usuario, y confirmación.
+● Salida: Movimiento almacenado en la tabla movimientos asociado a un rubro del usuario, y confirmación.
 
-● Criterio de Aceptación: El monto debe ser numérico y mayor a cero; la fecha es obligatoria y válida; la categoría debe pertenecer al usuario; la descripción tiene una longitud máxima definida. Si se indica un rubro, debe pertenecer al usuario y a la categoría del movimiento, el movimiento debe ser de tipo gasto y su fecha debe estar dentro del periodo del presupuesto al que pertenece el rubro.
+● Criterio de Aceptación: El monto debe ser numérico y mayor a cero; la fecha es obligatoria, válida y está dentro del periodo del rubro; el rubro es obligatorio y debe pertenecer al usuario (a través de su categoría); la descripción tiene una longitud máxima definida.
 
 ERF-03.2: Consultar movimientos
 
@@ -770,7 +884,7 @@ ERF-03.2: Consultar movimientos
 
 ● Entrada: Acceso al módulo de movimientos (con filtros opcionales).
 
-● Salida: Tabla con fecha, tipo, categoría, descripción y monto, ordenada del más reciente al más antiguo.
+● Salida: Tabla con fecha, tipo, categoría, rubro, descripción y monto, ordenada del más reciente al más antiguo.
 
 ● Criterio de Aceptación: Sólo se listan los movimientos del usuario autenticado, y los ingresos y gastos se distinguen visualmente.
 
@@ -786,149 +900,119 @@ ERF-03.3: Editar movimiento
 
 ERF-03.4: Restricción de eliminación de movimientos
 
-● Descripción: Por motivos de seguridad, trazabilidad e integridad de las relaciones entre entidades (movimientos, categorías, rubros y presupuestos), el sistema no dispone de funcionalidad para eliminar movimientos ni acepta peticiones de borrado sobre la tabla movimientos, debiendo usarse la edición (ERF-03.3) para cualquier corrección.
+● Descripción: Por motivos de seguridad, trazabilidad e integridad de las relaciones entre entidades (movimientos, categorías y rubros), el sistema no dispone de funcionalidad para eliminar movimientos ni acepta peticiones de borrado sobre la tabla movimientos, debiendo usarse la edición (ERF-03.3) para cualquier corrección.
 
 ● Entrada: Intento o solicitud de eliminación de un movimiento.
 
 ● Salida: Petición denegada o ausencia de opción de borrado en la interfaz.
 
-● Criterio de Aceptación: La aplicación no provee rutas ni funciones para eliminar registros de la tabla movimientos. Cualquier ajuste debe realizarse mediante edición.
+● Criterio de Aceptación: La aplicación no provee rutas, funciones ni métodos para eliminar registros de la tabla movimientos. Cualquier ajuste debe realizarse mediante edición.
 
-RF-04: Gestión de presupuestos
+RF-04: Gestión del presupuesto mensual
 
-ERF-04.1: Crear presupuesto
+ERF-04.1: Definir presupuesto mensual
 
-● Descripción: Permite definir un presupuesto para un periodo determinado.
+● Descripción: Permite al usuario establecer cuánto dinero planea gastar al mes.
 
-● Entrada: Nombre, monto total, fecha de inicio y fecha de fin.
+● Entrada: Monto del presupuesto mensual.
 
-● Salida: Presupuesto almacenado en la tabla presupuestos asociado al usuario, y confirmación.
+● Salida: Presupuesto mensual almacenado en el campo presupuesto_mensual de la tabla usuarios, y confirmación.
 
-● Criterio de Aceptación: El monto total debe ser mayor a cero y la fecha de fin no puede ser anterior a la de inicio.
+● Criterio de Aceptación: El monto debe ser numérico y mayor a cero. Mientras el usuario no defina su presupuesto mensual, no puede crear rubros (ERF-06.1).
 
-ERF-04.2: Consultar presupuestos
+ERF-04.2: Consultar presupuesto mensual
 
-● Descripción: Muestra el listado de presupuestos del usuario y el detalle de cada uno.
+● Descripción: Muestra el presupuesto mensual del usuario y su distribución entre rubros.
 
-● Entrada: Acceso al módulo de presupuestos o selección de un presupuesto.
+● Entrada: Acceso al módulo de presupuesto.
 
-● Salida: Listado con nombre, periodo y monto total; en el detalle, las categorías asignadas y, dentro de cada una, sus rubros con su presupuesto.
+● Salida: Presupuesto mensual, total distribuido en rubros y monto por distribuir, junto con las categorías y los rubros del usuario.
 
-● Criterio de Aceptación: Solo se muestran los presupuestos del usuario autenticado.
+● Criterio de Aceptación: Solo se muestran los datos del usuario autenticado.
 
-ERF-04.3: Editar presupuesto
+ERF-04.3: Modificar presupuesto mensual
 
-● Descripción: Permite modificar los datos generales de un presupuesto.
+● Descripción: Permite cambiar el monto del presupuesto mensual.
 
-● Entrada: Identificador del presupuesto y nuevos datos (nombre, monto total, fechas).
+● Entrada: Nuevo monto del presupuesto mensual.
 
 ● Salida: Presupuesto actualizado y confirmación.
 
-● Criterio de Aceptación: Se aplican las mismas validaciones de la creación. Las comparaciones contra el gasto real se recalculan con el nuevo período y monto. El nuevo monto total no puede ser menor a la suma de los presupuestos de los rubros ya definidos (ERF-06.5).
+● Criterio de Aceptación: Se aplican las mismas validaciones de la definición. El nuevo monto no puede ser menor a la suma de los montos proyectados de los rubros ya definidos (ERF-06.5). Cada cambio genera un registro en el historial (ERF-04.4); si el nuevo monto es igual al actual no se registra ningún cambio.
 
-ERF-04.4: Eliminar presupuesto
+ERF-04.4: Registrar y consultar el historial de cambios del presupuesto
 
-● Descripción: Permite eliminar un presupuesto, sus asignaciones de categorías y sus rubros.
+● Descripción: Guarda cada cambio del presupuesto mensual y permite consultarlo.
 
-● Entrada: Identificador del presupuesto y confirmación del usuario.
+● Entrada: Modificación del presupuesto mensual (ERF-04.3).
 
-● Salida: Presupuesto y sus registros en presupuesto_categoria y rubros eliminados, y confirmación.
+● Salida: Registro en la tabla historial_presupuesto (presupuesto anterior, presupuesto nuevo y fecha del cambio) y listado consultable de cambios.
 
-● Criterio de Aceptación: La eliminación no afecta los movimientos ni las categorías del usuario; los movimientos asociados a los rubros eliminados quedan sin rubro.
+● Criterio de Aceptación: Cada cambio se asocia al usuario y guarda el presupuesto anterior, el nuevo y la fecha. Los registros no se editan ni se eliminan y solo se muestran al usuario propietario, del más reciente al más antiguo.
 
-RF-05: Asignación de categorías a presupuestos (relación N:M)
+RF-05: Distribución del presupuesto mensual
 
-ERF-05.1: Asignar categoría a un presupuesto
+ERF-05.1: Calcular la distribución del presupuesto mensual
 
-● Descripción: Permite asignar categorías a un presupuesto para agrupar sus rubros; la categoría no tiene monto propio.
+● Descripción: Calcula cuánto del presupuesto mensual está asignado a rubros y cuánto queda por distribuir.
 
-● Entrada: Identificador del presupuesto e identificador de la categoría.
+● Entrada: Presupuesto mensual y montos proyectados de los rubros vigentes en el mes consultado.
 
-● Salida: Registro creado en la tabla presupuesto_categoria y confirmación.
+● Salida: Total asignado a rubros, monto por distribuir y suma informativa de los rubros de cada categoría.
 
-● Criterio de Aceptación: Una misma categoría no puede asignarse dos veces al mismo presupuesto. Tanto el presupuesto como la categoría deben pertenecer al usuario. La asignación no define ningún monto: el presupuesto se asigna mediante los rubros (RF-06).
-
-ERF-05.2: Consultar categorías asignadas a un presupuesto
-
-● Descripción: Muestra las categorías asignadas a un presupuesto junto con sus rubros.
-
-● Entrada: Presupuesto seleccionado.
-
-● Salida: Por cada categoría: nombre, rubros con su presupuesto y la suma de sus rubros (valor informativo).
-
-● Criterio de Aceptación: Solo se muestran asignaciones de presupuestos del usuario autenticado. La suma de los rubros es informativa y no constituye un presupuesto de la categoría.
-
-ERF-05.3: Quitar categoría de un presupuesto
-
-● Descripción: Permite retirar una categoría de un presupuesto.
-
-● Entrada: Presupuesto, categoría y confirmación del usuario.
-
-● Salida: Registro eliminado de presupuesto_categoria, junto con sus rubros, y confirmación.
-
-● Criterio de Aceptación: La acción no elimina la categoría ni sus movimientos, únicamente su asignación al presupuesto y los rubros definidos dentro de ella; los movimientos asociados a esos rubros quedan sin rubro.
-
-ERF-05.4: Calcular la distribución del presupuesto
-
-● Descripción: Calcula cuánto del monto total del presupuesto está asignado a rubros y cuánto queda sin distribuir.
-
-● Entrada: Monto total del presupuesto y montos de sus rubros.
-
-● Salida: Total asignado a rubros, monto sin distribuir y suma informativa de los rubros de cada categoría.
-
-● Criterio de Aceptación: Total asignado = suma de los presupuestos de todos los rubros. Sin distribuir = monto total − total asignado. El resultado nunca es negativo, porque ERF-06.5 impide superar el monto total.
+● Criterio de Aceptación: Total asignado = suma de los montos proyectados de los rubros cuyo periodo incluye el mes consultado. Por distribuir = presupuesto mensual − total asignado. El resultado nunca es negativo, porque ERF-06.5 impide superar el presupuesto mensual. La suma por categoría es informativa: la categoría no tiene monto propio.
 
 RF-06: Gestión de rubros
 
 ERF-06.1: Crear rubro
 
-● Descripción: Permite dividir una categoría asignada a un presupuesto en rubros, cada uno con su propio presupuesto.
+● Descripción: Permite dividir una categoría en rubros, cada uno con su monto proyectado y su periodo.
 
-● Entrada: Identificador del presupuesto, identificador de la categoría, nombre del rubro y monto del rubro.
+● Entrada: Categoría, nombre del rubro, monto proyectado, fecha de inicio y fecha de fin.
 
 ● Salida: Rubro registrado en la tabla rubros y confirmación, o mensaje de error si no se cumple la validación de la suma.
 
-● Criterio de Aceptación: El nombre es obligatorio, tiene una longitud máxima definida y no puede repetirse dentro de la misma categoría del mismo presupuesto. El monto debe ser mayor a cero. La categoría debe estar asignada al presupuesto y ambos deben pertenecer al usuario. Se aplica la validación de ERF-06.5.
+● Criterio de Aceptación: El nombre es obligatorio, tiene una longitud máxima definida y no puede repetirse dentro de la misma categoría. El monto debe ser mayor a cero y la fecha de fin no puede ser anterior a la de inicio. La categoría debe pertenecer al usuario y este debe tener definido su presupuesto mensual. Se aplica la validación de ERF-06.5.
 
 ERF-06.2: Consultar rubros
 
-● Descripción: Muestra los rubros de cada categoría de un presupuesto con su monto.
+● Descripción: Muestra los rubros de cada categoría con su monto proyectado y su periodo.
 
-● Entrada: Selección de un presupuesto (detalle del presupuesto).
+● Entrada: Acceso al módulo de rubros o selección de una categoría.
 
-● Salida: Por cada categoría: sus rubros con nombre y monto y la suma de sus rubros (informativa); además, el total asignado a rubros del presupuesto y el monto total aún sin distribuir.
+● Salida: Por cada categoría: sus rubros con nombre, monto proyectado y periodo, y la suma de sus rubros (informativa); además, el total asignado a rubros y el monto aún por distribuir.
 
-● Criterio de Aceptación: Solo se muestran los rubros de presupuestos pertenecientes al usuario autenticado.
+● Criterio de Aceptación: Solo se muestran los rubros de categorías pertenecientes al usuario autenticado.
 
 ERF-06.3: Editar rubro
 
-● Descripción: Permite modificar el nombre o el monto de un rubro existente.
+● Descripción: Permite modificar el nombre, el monto proyectado o el periodo de un rubro existente.
 
-● Entrada: Identificador del rubro y nuevos datos (nombre y monto).
+● Entrada: Identificador del rubro y nuevos datos.
 
 ● Salida: Rubro actualizado y confirmación, o mensaje de error.
 
-● Criterio de Aceptación: Se aplican las mismas validaciones de la creación. Si el nuevo monto hace que la suma de los rubros del presupuesto supere el monto total del presupuesto, el cambio no se guarda y se conserva el valor anterior. El sistema impide editar rubros que no pertenezcan al usuario.
+● Criterio de Aceptación: Se aplican las mismas validaciones de la creación. Si el nuevo monto o periodo hace que la suma de los rubros de algún mes supere el presupuesto mensual, el cambio no se guarda y se conserva el valor anterior. El nuevo periodo debe seguir incluyendo la fecha de los movimientos ya asociados al rubro. El sistema impide editar rubros que no pertenezcan al usuario.
 
 ERF-06.4: Eliminar rubro
 
-● Descripción: Permite eliminar un rubro de una categoría.
+● Descripción: Permite eliminar un rubro que ya no se necesita.
 
 ● Entrada: Identificador del rubro y confirmación del usuario.
 
-● Salida: Rubro eliminado y confirmación. El monto del presupuesto sin distribuir aumenta en el monto del rubro eliminado.
+● Salida: Rubro eliminado y confirmación, o mensaje de que no es posible eliminarlo. El monto por distribuir aumenta en el monto del rubro eliminado.
 
-● Criterio de Aceptación: El sistema solicita confirmación previa y solo permite eliminar rubros propios. La acción no elimina la categoría, su asignación al presupuesto ni los movimientos, que quedan sin rubro si estaban asociados al rubro eliminado.
+● Criterio de Aceptación: El sistema solicita confirmación previa y solo permite eliminar rubros propios. Si el rubro tiene movimientos asociados, impide la eliminación e informa el motivo. La acción no elimina la categoría.
 
-ERF-06.5: Validar la suma de los rubros de un presupuesto
+ERF-06.5: Validar la suma de los rubros contra el presupuesto mensual
 
-● Descripción: Verifica que la suma de los presupuestos de todos los rubros de un presupuesto no supere el monto total del presupuesto.
+● Descripción: Verifica que, en cada mes, la suma de los montos proyectados de los rubros vigentes no supere el presupuesto mensual del usuario.
 
-● Entrada: Monto total del presupuesto y montos de todos sus rubros, incluido el rubro que se crea o modifica.
+● Entrada: Presupuesto mensual y montos y periodos de todos los rubros, incluido el que se crea o modifica.
 
-● Salida: Cambio aceptado, o cambio rechazado con un mensaje de error que indica la suma, el monto total y el valor excedido.
+● Salida: Cambio aceptado, o cambio rechazado con un mensaje de error que indica la suma, el presupuesto mensual y el valor excedido.
 
-● Criterio de Aceptación: La validación se ejecuta en el servidor al crear un rubro, al editar su monto y al reducir el monto total del presupuesto (ERF-04.3). Si la suma es menor o igual al monto total, el cambio se guarda; una suma igual es válida. Si la suma lo supera, no se guarda ningún cambio y se muestra el mensaje: "La suma de los rubros (X) supera el monto total del presupuesto (Y) por \$Z." Eliminar un rubro siempre es válido.
+● Criterio de Aceptación: La validación se ejecuta en el servidor al crear un rubro, al editar su monto o periodo y al reducir el presupuesto mensual (ERF-04.3). Si la suma es menor o igual al presupuesto mensual, el cambio se guarda; una suma igual es válida. Si la supera, no se guarda ningún cambio y se muestra el mensaje: "La suma de los rubros (X) supera el presupuesto mensual (Y) por \$Z." Eliminar un rubro siempre es válido.
 
 RF-07: Filtros y consultas
 
@@ -986,13 +1070,13 @@ ERF-08.2: Calcular saldo
 
 ERF-08.3: Comparar presupuesto contra gasto real por rubro
 
-● Descripción: Contrasta lo presupuestado con lo gastado en cada rubro de un presupuesto.
+● Descripción: Contrasta lo planificado con lo gastado en cada rubro del usuario.
 
-● Entrada: Presupuesto seleccionado.
+● Entrada: Mes o periodo seleccionado (por defecto, el mes actual).
 
-● Salida: Por cada rubro: presupuesto del rubro, monto gastado, monto disponible y porcentaje de ejecución. Además, totales del presupuesto y, de forma informativa, el gasto de cada categoría que no está asociado a ningún rubro.
+● Salida: Presupuesto mensual, total distribuido y total gastado; y por cada rubro vigente: monto proyectado, monto gastado, monto disponible y porcentaje de ejecución.
 
-● Criterio de Aceptación: El monto gastado de un rubro es la suma de los movimientos de tipo gasto asociados a ese rubro con fecha dentro del periodo del presupuesto. Disponible = presupuesto del rubro − gastado. Ejecución = (gastado ÷ presupuesto del rubro) × 100. Los gastos que no estén asociados a un rubro no afectan ningún rubro y se muestran como "gasto sin rubro".
+● Criterio de Aceptación: El monto gastado de un rubro es la suma de los movimientos de tipo gasto asociados a ese rubro con fecha dentro del periodo del rubro. Disponible = monto proyectado − gastado. Ejecución = (gastado ÷ monto proyectado) × 100. La categoría solo agrupa sus rubros y no tiene presupuesto ni ejecución propios.
 
 ERF-08.4: Alertar presupuestos de rubros excedidos
 
@@ -1010,9 +1094,19 @@ ERF-08.5: Mostrar panel de resumen
 
 ● Entrada: Acceso al panel principal y periodo de consulta (por defecto, el mes actual).
 
-● Salida: Total de ingresos, total de gastos, saldo, últimos movimientos y estado de los presupuestos vigentes.
+● Salida: Total de ingresos, total de gastos, saldo, últimos movimientos y estado del presupuesto mensual y de los rubros vigentes, con gráficos básicos (por ejemplo, de gastos por categoría).
 
 ● Criterio de Aceptación: La información corresponde únicamente al usuario autenticado y se actualiza cada vez que se carga la página.
+
+ERF-08.6: Generar y exportar reportes por categoría
+
+● Descripción: Presenta el gasto del usuario agrupado por categoría en un periodo y permite exportarlo.
+
+● Entrada: Periodo de consulta y formato de exportación (CSV o PDF).
+
+● Salida: Reporte en pantalla y archivo descargable en el formato elegido.
+
+● Criterio de Aceptación: El reporte incluye únicamente los movimientos del usuario autenticado en el periodo indicado. El archivo exportado contiene la misma información que se muestra en pantalla. La exportación se realiza mediante las clases CsvExporter y PdfExporter que implementan ExportadorInterface.
 
 RF-09: Seguridad y validación de datos
 
@@ -1034,7 +1128,7 @@ ERF-09.2: Usar sentencias preparadas
 
 ● Salida: Consultas ejecutadas de forma segura.
 
-● Criterio de Aceptación: Ninguna consulta concatena directamente datos del usuario; todas utilizan parámetros (mysqli o PDO).
+● Criterio de Aceptación: Ninguna consulta concatena directamente datos del usuario; todas utilizan parámetros (sentencias preparadas o llamadas a procedimientos almacenados con parámetros, mediante mysqli o PDO).
 
 ERF-09.3: Validar y sanear datos de entrada
 
@@ -1056,6 +1150,38 @@ ERF-09.4: Aislar la información por usuario
 
 ● Criterio de Aceptación: Toda consulta de lectura, edición o eliminación incluye la condición del usuario propietario. Si se manipula un identificador en la URL para acceder a datos ajenos, el sistema lo rechaza.
 
+ERF-09.5: Proteger formularios contra CSRF
+
+● Descripción: Evita que un tercero envíe peticiones en nombre de un usuario autenticado.
+
+● Entrada: Token enviado con cada formulario que modifica datos.
+
+● Salida: Petición procesada o rechazada.
+
+● Criterio de Aceptación: Cada formulario de registro, edición o eliminación incluye un token generado por SessionManager y asociado a la sesión. Si el token falta o no coincide, la petición se rechaza sin modificar datos.
+
+RF-10: Consulta de manuales del sistema
+
+ERF-10.1: Listar manuales
+
+● Descripción: Muestra los manuales y anexos disponibles del sistema.
+
+● Entrada: Acceso a la sección de manuales.
+
+● Salida: Listado de documentos con su nombre y formato.
+
+● Criterio de Aceptación: Solo un usuario autenticado accede al listado. El listado se obtiene mediante DocumentService.
+
+ERF-10.2: Visualizar y descargar manual
+
+● Descripción: Permite abrir o descargar un manual del sistema.
+
+● Entrada: Documento seleccionado.
+
+● Salida: Documento abierto en el navegador o descargado.
+
+● Criterio de Aceptación: Solo se pueden consultar los documentos publicados por el sistema. La aplicación no permite subir, modificar ni eliminar documentos.
+
 # 3.4 REQUERIMIENTOS NO FUNCIONALES (RNF)
 1\. Seguridad y Privacidad
 
@@ -1063,7 +1189,7 @@ ERF-09.4: Aislar la información por usuario
 
 ● RNF-02: Seguridad de contraseñas. Las credenciales deben almacenarse con un algoritmo de hash robusto con sal aleatoria (password_hash de PHP, con bcrypt o Argon2).
 
-● RNF-03: Prevención de ataques comunes. El sistema debe mitigar inyección SQL (sentencias preparadas), XSS (escape de salida) y secuestro de sesión (regeneración del identificador al iniciar sesión).
+● RNF-03: Prevención de ataques comunes. El sistema debe mitigar inyección SQL (sentencias preparadas), XSS (escape de salida) y falsificación de peticiones CSRF (token en los formularios) y secuestro de sesión (regeneración del identificador al iniciar sesión).
 
 ● RNF-04: Cifrado de comunicaciones. En un eventual despliegue en producción, la comunicación debe realizarse mediante HTTPS. En el entorno local de Laragon se admite HTTP.
 
@@ -1101,11 +1227,11 @@ ERF-09.4: Aislar la información por usuario
 
 ● RNF-17: Compatibilidad de navegadores. El sistema debe ser compatible con las dos últimas versiones de Chrome, Firefox y Edge.
 
-● RNF-18: Portabilidad del entorno. El sistema debe ejecutarse en Laragon sobre Windows con PHP 8.0 o superior, y poder trasladarse a otro entorno Apache/PHP/MySQL sin cambios en el código, solo en la configuración de conexión.
+● RNF-18: Portabilidad del entorno. El sistema debe ejecutarse en Laragon sobre Windows con PHP 8.0 o superior, y poder trasladarse a otro entorno Apache/PHP/MySQL sin cambios en el código, solo en el archivo de configuración de entorno (.env).
 
-● RNF-19: Modularidad del código. Aunque se usa PHP estructurado, el código debe organizarse en archivos separados por responsabilidad: conexión a la base de datos, funciones reutilizables (validación, cálculos), páginas por módulo y archivos de estilos CSS.
+● RNF-19: Modularidad y orientación a objetos. El código debe desarrollarse con POO aplicando sus cuatro pilares: abstracción (clases abstractas Movimiento, BaseModel y BaseController, e interfaz ExportadorInterface), encapsulamiento (atributos privados o protegidos con métodos de acceso y validación), herencia (Ingreso y Gasto extienden Movimiento; los modelos y controladores extienden sus clases base) y polimorfismo (Ingreso y Gasto implementan de forma distinta los métodos de Movimiento, y CsvExporter y PdfExporter implementan ExportadorInterface). Debe existir una clase por cada entidad principal, una clase de conexión a la base de datos (Database), una clase de manejo de sesión (SessionManager), una de envío de correos (MailService) y clases de apoyo para validación y cálculos. Cada clase debe ir en su propio archivo, organizarse con namespaces y cargarse automáticamente con el estándar PSR-4 mediante Composer; las credenciales de la base de datos y del correo deben guardarse en un archivo de entorno (.env) fuera del código, manteniéndose separada de las vistas y de los archivos de estilos CSS.
 
-● RNF-20: Documentación del código. El código debe incluir comentarios en las funciones y secciones principales, y el script SQL de creación de la base de datos debe estar documentado.
+● RNF-20: Documentación del código. El código debe incluir comentarios en las clases, los métodos y las secciones principales, y el script SQL de creación de la base de datos debe estar documentado.
 
 ● RNF-21: Codificación. La aplicación y la base de datos deben utilizar codificación UTF-8 (utf8mb4) para el correcto manejo de tildes y caracteres especiales.
 
