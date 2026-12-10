@@ -1,7 +1,12 @@
 <?php
 $active = 'categorias';
 
-require_once __DIR__ . '/../../controllers/categoriesController.php';
+if (!isset($categorias)) {
+    require_once __DIR__ . '/../../controllers/categoriesController.php';
+}
+
+$base = $base ?? (function_exists('app_base') ? app_base() : '../../');
+$h    = $h ?? static fn($texto): string => htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -10,12 +15,12 @@ require_once __DIR__ . '/../../controllers/categoriesController.php';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mis Categorías - Finanzas</title>
-    <link rel="stylesheet" href="../../public/css/categories.css?v=<?= filemtime(__DIR__ . '/../../public/css/categories.css') ?>">
-    <link rel="icon" href="../../public/img/icon.webp" type="image/x-icon">
-    <link rel="stylesheet" href="../../public/css/layout.css">
-    <link rel="stylesheet" href="../../public/css/alerts.css?v=<?= filemtime(__DIR__ . '/../../public/css/alerts.css') ?>">
-    <link rel="stylesheet" href="../../public/css/filters.css?v=<?= filemtime(__DIR__ . '/../../public/css/filters.css') ?>">
-    <link rel="stylesheet" href="../../public/css/responsive_cards.css?v=<?= filemtime(__DIR__ . '/../../public/css/responsive_cards.css') ?>">
+    <link rel="stylesheet" href="<?= $h($base) ?>public/css/categories.css?v=<?= filemtime(__DIR__ . '/../../public/css/categories.css') ?>">
+    <link rel="icon" href="<?= $h($base) ?>public/img/icon.webp" type="image/x-icon">
+    <link rel="stylesheet" href="<?= $h($base) ?>public/css/layout.css">
+    <link rel="stylesheet" href="<?= $h($base) ?>public/css/alerts.css?v=<?= filemtime(__DIR__ . '/../../public/css/alerts.css') ?>">
+    <link rel="stylesheet" href="<?= $h($base) ?>public/css/filters.css?v=<?= filemtime(__DIR__ . '/../../public/css/filters.css') ?>">
+    <link rel="stylesheet" href="<?= $h($base) ?>public/css/responsive_cards.css?v=<?= filemtime(__DIR__ . '/../../public/css/responsive_cards.css') ?>">
 </head>
 
 <body>
