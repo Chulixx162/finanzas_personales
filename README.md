@@ -7,9 +7,10 @@
   <br><br>
   Aplicación web para la gestión de finanzas personales y presupuestos.
   <br><br>
-  <a href="https://finanzas.nexohuila.com">
+  <!-- <a href="https://finanzas.nexohuila.com">
     <img src="https://img.shields.io/badge/Visitar_aplicación-6D28D9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Visitar aplicación">
-  </a>
+  </a> -->
+  NO DISPONIBLE
 </p>
 
 ---
@@ -23,6 +24,13 @@ El proyecto nace de una problemática cotidiana: muchas personas no llevan un co
 La aplicación ofrece una solución práctica que permite registrar movimientos financieros, establecer límites de gasto y comparar automáticamente los presupuestos planificados con los valores realmente ejecutados.
 
 Su propósito es convertir la administración del dinero en un proceso más sencillo, organizado y consciente.
+
+##  Integrantes del Equipo
+- Julio Andrés Casanova Ramírez
+- Karoll Nikol Coronado Bermeo
+- Jaime Andrés Ladino Montealegre
+- Laura Daniela Isanoa Estrada
+- Juan Manuel Barreiro Polo
 
 ##  Objetivo
 
@@ -169,11 +177,11 @@ Toda la documentación del proyecto está en Markdown dentro de [`public/docs/`]
   <br>
   <strong>¡Comienza a organizar tus finanzas!</strong>
   <br><br>
-  <a href="https://finanzas.nexohuila.com">
+  <!-- <a href="https://finanzas.nexohuila.com"> -->
     <img src="https://img.shields.io/badge/ACCEDER_A_FINANZAS_PERSONALES-6D28D9?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Acceder a Finanzas Personales">
   </a>
   <br><br>
-  <a href="https://finanzas.nexohuila.com">https://finanzas.nexohuila.com</a>
+  <!-- <a href="https://finanzas.nexohuila.com">https://finanzas.nexohuila.com</a> -->
 </p>
 
 ##  Ejecutar con Docker
