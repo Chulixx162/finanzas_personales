@@ -5,22 +5,21 @@ declare(strict_types=1);
 namespace App\Core;
 
 use Dotenv\Dotenv;
-use mysqli;
-use mysqli_sql_exception;
+use PDO;
+use PDOException;
 use RuntimeException;
 
 /**
- * Encapsula la conexión orientada a objetos (mysqli) a MySQL usando variables de .env.
+ * Encapsula la conexión orientada a objetos (PDO) a MySQL usando variables de .env.
  *
- * Reemplaza el uso de la variable global $conn permitiendo inyección de dependencias
- * por constructor o acceso compartido mediante getInstance().
+ * Permite inyección de dependencias por constructor o acceso compartido mediante getInstance().
  */
 class Database
 {
     private static ?self $instance = null;
     private static bool $envLoaded = false;
 
-    private ?mysqli $connection = null;
+    private ?PDO $connection = null;
     private string $host;
     private int $port;
     private string $user;
@@ -73,43 +72,49 @@ class Database
     }
 
     /**
-     * Obtiene la conexión mysqli activa (la abre de forma diferida si aún no está conectada).
+     * Obtiene la conexión PDO activa (la abre de forma diferida si aún no está conectada).
      *
-     * @throws RuntimeException Si falla la conexión o la configuración de utf8mb4.
+     * @throws RuntimeException Si falla la conexión o la configuración de PDO.
      */
-    public function getConnection(): mysqli
+    public function getConnection(): PDO
     {
-        if ($this->connection instanceof mysqli) {
+        if ($this->connection instanceof PDO) {
             return $this->connection;
         }
 
-        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+        $dsn = sprintf(
+            'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+            $this->host,
+            $this->port,
+            $this->database,
+            $this->charset
+        );
 
         try {
-            $connection = new mysqli(
-                $this->host,
+            $this->connection = new PDO(
+                $dsn,
                 $this->user,
                 $this->password,
-                $this->database,
-                $this->port
+                [
+                    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES   => false,
+                ]
             );
 
-            $connection->set_charset($this->charset);
-            $this->connection = $connection;
-
             return $this->connection;
-        } catch (mysqli_sql_exception $e) {
+        } catch (PDOException $e) {
             $this->logConnectionError($e);
             throw new RuntimeException('Error al conectar con la base de datos.', (int) $e->getCode(), $e);
         }
     }
 
     /**
-     * Indica si la conexión mysqli ya está abierta.
+     * Indica si la conexión PDO ya está abierta.
      */
     public function isConnected(): bool
     {
-        return $this->connection instanceof mysqli;
+        return $this->connection instanceof PDO;
     }
 
     /**
@@ -125,7 +130,7 @@ class Database
      */
     public function beginTransaction(): void
     {
-        $this->getConnection()->begin_transaction();
+        $this->getConnection()->beginTransaction();
     }
 
     /**
@@ -133,7 +138,9 @@ class Database
      */
     public function commit(): void
     {
-        $this->getConnection()->commit();
+        if ($this->connection instanceof PDO && $this->connection->inTransaction()) {
+            $this->connection->commit();
+        }
     }
 
     /**
@@ -141,25 +148,17 @@ class Database
      */
     public function rollback(): void
     {
-        if ($this->connection instanceof mysqli) {
-            $this->connection->rollback();
+        if ($this->connection instanceof PDO && $this->connection->inTransaction()) {
+            $this->connection->rollBack();
         }
     }
 
     /**
-     * Cierra la conexión activa si se encuentra abierta.
+     * Cierra la conexión PDO activa liberando la referencia.
      */
     public function close(): void
     {
-        if ($this->connection instanceof mysqli) {
-            try {
-                $this->connection->close();
-            } catch (mysqli_sql_exception $e) {
-                error_log('[Database::close] ' . $e->getMessage());
-            }
-
-            $this->connection = null;
-        }
+        $this->connection = null;
     }
 
     /**
@@ -203,9 +202,9 @@ class Database
     /**
      * Registra fallos de conexión en el log sin exponer credenciales al usuario final.
      */
-    private function logConnectionError(mysqli_sql_exception $e): void
+    private function logConnectionError(PDOException $e): void
     {
-        error_log('[Database::getConnection] Error de conexión MySQL (' . $e->getCode() . '): ' . $e->getMessage());
+        error_log('[Database::getConnection] Error de conexión MySQL (' . (string) $e->getCode() . '): ' . $e->getMessage());
 
         if (class_exists(\ManejadorErrores::class)) {
             \ManejadorErrores::registrarExcepcion($e, 'Error de conexión a MySQL');
