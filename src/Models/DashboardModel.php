@@ -306,17 +306,6 @@ class DashboardModel
             return $this->connection;
         }
 
-        if (class_exists(\App\Core\Database::class)) {
-            $db = \App\Core\Database::getInstance();
-            if (method_exists($db, 'getConnection')) {
-                $conn = $db->getConnection();
-                if ($conn instanceof PDO) {
-                    $this->connection = $conn;
-                    return $this->connection;
-                }
-            }
-        }
-
         $envFile = dirname(__DIR__, 2) . '/config/env.php';
         if (!function_exists('app_env') && is_file($envFile)) {
             require_once $envFile;
