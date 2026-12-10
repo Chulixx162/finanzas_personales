@@ -147,8 +147,12 @@ class PasswordResetService
             return;
         }
 
-        $mailService = $this->mailService ??= new MailService();
-        $mailService->sendPasswordResetEmail($email, $name, $url);
+        try {
+            $mailService = $this->mailService ??= new MailService();
+            $mailService->sendPasswordResetEmail($email, $name, $url);
+        } catch (Throwable $e) {
+            error_log('Error al enviar correo de recuperación: ' . $e->getMessage());
+        }
     }
 
     private function env(string $key, mixed $default = null): mixed
