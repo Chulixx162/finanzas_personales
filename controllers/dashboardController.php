@@ -1,117 +1,25 @@
 <?php
 // controllers/dashboardController.php
+// Adaptador hacia App\Controllers\DashboardController (PDO).
 
+require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../config/session.php';
 
-// 1. Comprobar que el usuario haya iniciado sesión.
+use App\Controllers\DashboardController;
+
 $idUsuario = requerir_login();
 
-// 2. Consultar el usuario en la base de datos.
-require_once __DIR__ . '/../models/usersModel.php';
+$dashboardController = new DashboardController();
+$datosDashboard      = $dashboardController->index($idUsuario);
 
-$usuario = obtener_usuario_por_id($idUsuario);
+$hoy             = date('Y-m-d');
+$inicioMes       = date('Y-m-01');
+$finMes          = date('Y-m-01', strtotime('first day of next month'));
+$inicioSeisMeses = date('Y-m-01', strtotime('-5 months', strtotime($inicioMes)));
 
-// 3. Si el usuario ya no existe, cerrar la sesión.
-if (!$usuario) {
-    destruir_sesion();
-
-    redirigir('views/auth/login.php?error=sesion');
-    exit;
-}
-
-// 4. Actualizar los datos guardados en la sesión.
-$_SESSION['user_nombre'] = $usuario['nombre'];
-$_SESSION['user_email'] = $usuario['correo'];
-
-
-require_once __DIR__ . '/../models/dashboardModel.php';
-
-// Periodo actual y últimos seis meses.
-$hoy = date('Y-m-d');
-
-$inicioMes = date('Y-m-01');
-$finMes = date('Y-m-01', strtotime('first day of next month'));
-
-$inicioSeisMeses = date(
-    'Y-m-01',
-    strtotime('-5 months', strtotime($inicioMes))
-);
-// Resumen y movimientos reales.
-$resumen = dashboard_resumen_mensual(
-    $idUsuario,
-    $inicioMes,
-    $finMes
-);
-
-$ingresos = (float) ($resumen['ingresos'] ?? 0);
-$gastos = (float) ($resumen['gastos'] ?? 0);
-$presupuesto = obtener_presupuesto_usuario($idUsuario);
-
-// Cálculo corregido del saldo (Ingresos menos Gastos)
-$saldo = ($presupuesto + $ingresos - $gastos);
-
-$movimientos = dashboard_movimientos_recientes(
-    $idUsuario,
-    $inicioMes,
-    $finMes
-);
-
-// Datos de los gráficos.
-$filasMensuales = dashboard_balance_mensual(
-    $idUsuario,
-    $inicioSeisMeses,
-    $finMes
-);
-
-$filasCategorias = dashboard_gastos_por_categoria(
-    $idUsuario,
-    $inicioMes,
-    $finMes
-);
-
-$filasPresupuesto = dashboard_presupuesto_por_categoria(
-    $idUsuario,
-    $inicioMes,
-    $finMes
-);
-
-// Preparar los seis meses, incluso si alguno no tiene movimientos.
-$mapaMeses = [];
-
-foreach ($filasMensuales as $fila) {
-    $clave = sprintf('%04d-%02d', $fila['anio'], $fila['mes']);
-    $mapaMeses[$clave] = $fila;
-}
-
-$etiquetasMeses = [];
-$ingresosMeses = [];
-$gastosMeses = [];
-
-$cursor = strtotime($inicioSeisMeses);
-
-for ($i = 0; $i < 6; $i++) {
-    $clave = date('Y-m', $cursor);
-    $etiquetasMeses[] = date('M', $cursor);
-
-    $ingresosMeses[] = (float) ($mapaMeses[$clave]['ingresos'] ?? 0);
-    $gastosMeses[] = (float) ($mapaMeses[$clave]['gastos'] ?? 0);
-
-    $cursor = strtotime('+1 month', $cursor);
-}
-
-$datosGraficos = [
-    'meses' => [
-        'labels' => $etiquetasMeses,
-        'ingresos' => $ingresosMeses,
-        'gastos' => $gastosMeses,
-    ],
-    'categorias' => [
-        'labels' => array_column($filasCategorias, 'categoria'),
-        'valores' => array_column($filasCategorias, 'total'),
-    ],
-    'presupuesto' => [
-        'labels' => array_column($filasPresupuesto, 'categoria'),
-        'presupuestado' => array_column($filasPresupuesto, 'presupuestado'),
-        'gastado' => array_column($filasPresupuesto, 'gastado'),
-    ],
-];
+$ingresos      = $datosDashboard['ingresos'];
+$gastos        = $datosDashboard['gastos'];
+$presupuesto   = $datosDashboard['presupuesto'];
+$saldo         = $datosDashboard['saldo'];
+$movimientos   = $datosDashboard['movimientos'];
+$datosGraficos = $datosDashboard['datosGraficos'];

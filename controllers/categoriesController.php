@@ -1,150 +1,32 @@
 <?php
 // controllers/categoriesController.php
-// Solo maneja la sesión y las rutas; las consultas están en el modelo.
+// Adaptador procedural hacia App\Controllers\CategoryController (PDO).
 
+require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../config/session.php';
 
+use App\Controllers\CategoryController;
+use App\Services\CategoryService;
 
 $user_id = requerir_login();
-
-require_once __DIR__ . '/../config/connection.php';
-require_once __DIR__ . '/../models/categoriesModel.php';
-
-$action  = $_GET['action'] ?? 'index';
 $listado = 'views/categories/index.php';
-
-// Mensajes que se muestran en las vistas: [tipo, texto]
-$mensajes = [
-    'creada'            => ['ok',    'Categoría creada correctamente.'],
-    'actualizada'       => ['ok',    'Categoría actualizada correctamente.'],
-    'eliminada'         => ['ok',    'Categoría eliminada correctamente.'],
-    'nombre_vacio'      => ['error', 'El nombre de la categoría es obligatorio.'],
-    'nombre_largo'      => ['error', 'El nombre no puede superar los 50 caracteres.'],
-    'descripcion_larga' => ['error', 'La descripción no puede superar los 255 caracteres.'],
-    'duplicada'         => ['error', 'Ya tienes una categoría con ese nombre.'],
-    'no_existe'         => ['error', 'La categoría no existe o no tienes permisos sobre ella.'],
-    'con_relaciones'    => ['error', 'No se puede eliminar: la categoría tiene rubros o movimientos asociados.'],
-    'error_guardar'     => ['error', 'No se pudo guardar la categoría. Inténtalo de nuevo.'],
-];
-$aviso = $mensajes[$_GET['aviso'] ?? ''] ?? null;
 
 /** Valida los campos del formulario. Devuelve el código de error o null. */
 function validar_categoria(string $nombre, string $descripcion): ?string
 {
-    if ($nombre === '') {
-        return 'nombre_vacio';
-    }
-    if (mb_strlen($nombre) > 50) {
-        return 'nombre_largo';
-    }
-    if (mb_strlen($descripcion) > 255) {
-        return 'descripcion_larga';
-    }
-    return null;
+    return (new CategoryService())->validate($nombre, $descripcion);
 }
 
-switch ($action) {
-    case 'store':
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            redirigir($listado);
-            exit;
-        }
+$categoryController = new CategoryController();
+$resultado          = $categoryController->handle(
+    $_GET,
+    $_POST,
+    (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+    $user_id
+);
 
-        $nombre      = trim($_POST['nombre'] ?? '');
-        $descripcion = trim($_POST['descripcion'] ?? '');
-        $formulario  = 'views/categories/create.php';
-
-        $error = validar_categoria($nombre, $descripcion);
-        if ($error) {
-            redirigir($formulario . '?aviso=' . $error);
-            exit;
-        }
-
-        if (categoriaNombreExiste($conn, $user_id, $nombre)) {
-            redirigir($formulario . '?aviso=duplicada');
-            exit;
-        }
-
-        try {
-            $guardada = crearCategoria($conn, $user_id, $nombre, $descripcion);
-        } catch (mysqli_sql_exception $e) {
-            error_log($e->getMessage());
-            $guardada = false;
-        }
-
-        redirigir(($guardada ? $listado . '?aviso=creada' : $formulario . '?aviso=error_guardar'));
-        exit;
-
-    case 'update':
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            redirigir($listado);
-            exit;
-        }
-
-        $id          = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
-        $nombre      = trim($_POST['nombre'] ?? '');
-        $descripcion = trim($_POST['descripcion'] ?? '');
-
-        if (!$id || !obtenerCategoriaPorId($conn, $user_id, $id)) {
-            redirigir($listado . '?aviso=no_existe');
-            exit;
-        }
-
-        $formulario = 'views/categories/editar.php?id=' . $id;
-
-        $error = validar_categoria($nombre, $descripcion);
-        if ($error) {
-            redirigir($formulario . '&aviso=' . $error);
-            exit;
-        }
-
-        if (categoriaNombreExiste($conn, $user_id, $nombre, $id)) {
-            redirigir($formulario . '&aviso=duplicada');
-            exit;
-        }
-
-        try {
-            $guardada = actualizarCategoria($conn, $user_id, $id, $nombre, $descripcion);
-        } catch (mysqli_sql_exception $e) {
-            error_log($e->getMessage());
-            $guardada = false;
-        }
-
-        redirigir(($guardada ? $listado . '?aviso=actualizada' : $formulario . '&aviso=error_guardar'));
-        exit;
-
-    case 'delete':
-        $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
-
-        if (!$id || !obtenerCategoriaPorId($conn, $user_id, $id)) {
-            redirigir($listado . '?aviso=no_existe');
-            exit;
-        }
-
-        // No eliminar si tiene rubros o movimientos asociados.
-        $relaciones = contarRelacionesCategoria($conn, $user_id, $id);
-        if ($relaciones['rubros'] > 0 || $relaciones['movimientos'] > 0) {
-            redirigir($listado . '?aviso=con_relaciones');
-            exit;
-        }
-
-        try {
-            $eliminada = eliminarCategoria($conn, $user_id, $id);
-        } catch (mysqli_sql_exception $e) {
-            // La llave foránea (ON DELETE RESTRICT) también protege la BD.
-            error_log($e->getMessage());
-            $eliminada = false;
-        }
-
-        redirigir($listado . '?aviso=' . ($eliminada ? 'eliminada' : 'con_relaciones'));
-        exit;
-
-    case 'edit':
-        $id            = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
-        $categoriaEdit = $id ? obtenerCategoriaPorId($conn, $user_id, $id) : null;
-        break;
-
-    default:
-        $categorias = obtenerCategoriasPorUsuario($conn, $user_id);
-        break;
-}
+$action        = $resultado['action'];
+$mensajes      = $resultado['mensajes'];
+$aviso         = $resultado['aviso'];
+$categorias    = $resultado['categorias'];
+$categoriaEdit = $resultado['categoriaEdit'];
