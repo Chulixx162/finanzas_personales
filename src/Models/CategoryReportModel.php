@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use mysqli;
-use mysqli_result;
-use mysqli_sql_exception;
-use mysqli_stmt;
+use PDO;
+use PDOException;
+use PDOStatement;
 use Throwable;
 
 /**
- * Modelo POO para consultas de reportes por categoría y exportación de movimientos.
+ * Modelo POO (PDO) para consultas de reportes por categoría y exportación de movimientos.
  */
 class CategoryReportModel
 {
@@ -20,9 +19,9 @@ class CategoryReportModel
         'sp_reporte_totales_periodo',
     ];
 
-    private ?mysqli $connection;
+    private ?PDO $connection;
 
-    public function __construct(?mysqli $connection = null)
+    public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
     }
@@ -92,29 +91,22 @@ class CategoryReportModel
      */
     public function getUserBudget(int $userId): ?float
     {
-        $conn = $this->resolveConnection();
-        $sql  = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
+        $pdo = $this->resolveConnection();
+        $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
 
         try {
-            $stmt = $conn->prepare($sql);
-            if (!$stmt instanceof mysqli_stmt) {
-                error_log($conn->error);
-                return null;
-            }
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute([$userId]);
 
-            $stmt->bind_param('i', $userId);
-            $stmt->execute();
-
-            $result = $stmt->get_result();
-            $row    = $result ? $result->fetch_assoc() : null;
-            $stmt->close();
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            $stmt->closeCursor();
 
             if (!$row || $row['presupuesto_mensual'] === null) {
                 return null;
             }
 
             return (float) $row['presupuesto_mensual'];
-        } catch (mysqli_sql_exception $e) {
+        } catch (PDOException $e) {
             error_log($e->getMessage());
             return null;
         }
@@ -128,27 +120,22 @@ class CategoryReportModel
      */
     public function getMovementsForExport(int $userId, array $filters = []): array
     {
-        $conn       = $this->resolveConnection();
-        $movements  = [];
+        $pdo        = $this->resolveConnection();
         $conditions = ['c.id_usuario = ?'];
-        $types      = 'i';
         $params     = [$userId];
 
         if (!empty($filters['desde'])) {
             $conditions[] = 'm.fecha >= ?';
-            $types       .= 's';
             $params[]     = $filters['desde'] . ' 00:00:00';
         }
 
         if (!empty($filters['hasta'])) {
             $conditions[] = 'm.fecha <= ?';
-            $types       .= 's';
             $params[]     = $filters['hasta'] . ' 23:59:59';
         }
 
         if (!empty($filters['tipo']) && in_array($filters['tipo'], ['ingreso', 'gasto'], true)) {
             $conditions[] = 'm.tipo = ?';
-            $types       .= 's';
             $params[]     = $filters['tipo'];
         }
 
@@ -171,23 +158,17 @@ class CategoryReportModel
         ";
 
         try {
-            $stmt = $conn->prepare($sql);
-            if ($stmt instanceof mysqli_stmt) {
-                $stmt->bind_param($types, ...$params);
-                $stmt->execute();
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
 
-                $result = $stmt->get_result();
-                while ($result instanceof mysqli_result && ($row = $result->fetch_assoc())) {
-                    $movements[] = $row;
-                }
+            $movements = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $stmt->closeCursor();
 
-                $stmt->close();
-            }
-        } catch (mysqli_sql_exception $e) {
+            return is_array($movements) ? $movements : [];
+        } catch (PDOException $e) {
             error_log($e->getMessage());
+            return [];
         }
-
-        return $movements;
     }
 
     /**
@@ -200,91 +181,100 @@ class CategoryReportModel
             return null;
         }
 
-        $conn = $this->resolveConnection();
+        $pdo  = $this->resolveConnection();
         $sql  = "CALL {$procedure}(?, ?, ?)";
         $stmt = null;
 
         try {
-            $stmt = $conn->prepare($sql);
-            if (!$stmt instanceof mysqli_stmt) {
-                error_log($procedure . ' (prepare): ' . $conn->error);
-                return null;
-            }
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute([$userId, $from, $to]);
 
-            $stmt->bind_param('iss', $userId, $from, $to);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $this->clearPendingResults($stmt);
 
-            if (!$stmt->execute()) {
-                error_log($procedure . ' (execute): ' . $stmt->error);
-                $stmt->close();
-                $this->clearPendingResults($conn);
-                return null;
-            }
-
-            $rows   = [];
-            $result = $stmt->get_result();
-
-            if ($result instanceof mysqli_result) {
-                while ($row = $result->fetch_assoc()) {
-                    $rows[] = $row;
-                }
-                $result->free();
-            }
-
-            $stmt->close();
-            $this->clearPendingResults($conn);
-
-            return $rows;
-        } catch (mysqli_sql_exception $e) {
+            return is_array($rows) ? $rows : [];
+        } catch (PDOException $e) {
             error_log($procedure . ': ' . $e->getMessage());
 
-            if ($stmt instanceof mysqli_stmt) {
-                try {
-                    $stmt->close();
-                } catch (Throwable) {
-                    // La sentencia ya no puede cerrarse.
-                }
+            if ($stmt instanceof PDOStatement) {
+                $this->clearPendingResults($stmt);
             }
 
-            $this->clearPendingResults($conn);
             return null;
         }
     }
 
-    private function clearPendingResults(mysqli $conn): void
+    private function clearPendingResults(PDOStatement $stmt): void
     {
         try {
-            while ($conn->more_results() && $conn->next_result()) {
-                $extra = $conn->store_result();
-                if ($extra instanceof mysqli_result) {
-                    $extra->free();
-                }
+            while ($stmt->nextRowset()) {
+                // Consume cualquier conjunto de resultados adicional dejado por CALL.
             }
-        } catch (mysqli_sql_exception $e) {
-            error_log('Reportes (liberar resultados): ' . $e->getMessage());
+            $stmt->closeCursor();
+        } catch (Throwable $e) {
+            error_log('Reportes (liberar resultados PDO): ' . $e->getMessage());
         }
     }
 
-    private function resolveConnection(): mysqli
+    private function resolveConnection(): PDO
     {
-        if ($this->connection instanceof mysqli) {
+        if ($this->connection instanceof PDO) {
             return $this->connection;
         }
 
         if (class_exists(\App\Core\Database::class)) {
-            $this->connection = \App\Core\Database::getInstance()->getConnection();
+            $db = \App\Core\Database::getInstance();
+            if (method_exists($db, 'getConnection')) {
+                $conn = $db->getConnection();
+                if ($conn instanceof PDO) {
+                    $this->connection = $conn;
+                    return $this->connection;
+                }
+            }
+        }
+
+        $envFile = dirname(__DIR__, 2) . '/config/env.php';
+        if (!function_exists('app_env') && is_file($envFile)) {
+            require_once $envFile;
+        }
+
+        $host     = (string) self::readEnv('DB_HOST', '127.0.0.1');
+        $port     = (int) self::readEnv('DB_PORT', 3306);
+        $user     = (string) self::readEnv('DB_USER', 'root');
+        $password = (string) self::readEnv('DB_PASS', '');
+        $database = (string) self::readEnv('DB_NAME', 'finanzas_personales');
+
+        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
+
+        try {
+            $this->connection = new PDO($dsn, $user, $password, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ]);
+
             return $this->connection;
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+            throw new \RuntimeException('Error al conectar con la base de datos mediante PDO.', (int) $e->getCode(), $e);
+        }
+    }
+
+    private static function readEnv(string $key, mixed $default = null): mixed
+    {
+        if (function_exists('app_env')) {
+            return app_env($key, $default);
         }
 
-        global $conn;
-        if (!$conn instanceof mysqli) {
-            require dirname(__DIR__, 2) . '/config/connection.php';
+        $value = getenv($key);
+        if ($value === false) {
+            $value = $_ENV[$key] ?? $_SERVER[$key] ?? false;
         }
 
-        if (!$conn instanceof mysqli) {
-            throw new \RuntimeException('No se pudo obtener la conexión MySQL.');
+        if ($value === false || $value === null || $value === '') {
+            return $default;
         }
 
-        $this->connection = $conn;
-        return $this->connection;
+        return $value;
     }
 }

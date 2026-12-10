@@ -23,7 +23,7 @@ $vista = 'views/presupuestos/index.php';
 // 2. Exportación a CSV con filtros aplicados y delimitador compatible con Excel
 if (isset($_GET['action']) && $_GET['action'] === 'export_csv') {
     $reportController = new CategoryReportController(
-        new CategoryReportService(new CategoryReportModel($conn instanceof mysqli ? $conn : null))
+        new CategoryReportService(new CategoryReportModel())
     );
     $reportController->exportMovementsCsv($_GET, $idUsuario);
 }
@@ -31,7 +31,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_csv') {
 // 3. Exportación a PDF (Carga la vista de impresión con cálculos en memoria)
 if (isset($_GET['action']) && $_GET['action'] === 'export_pdf') {
     $reportController = new CategoryReportController(
-        new CategoryReportService(new CategoryReportModel($conn instanceof mysqli ? $conn : null))
+        new CategoryReportService(new CategoryReportModel())
     );
     $reportController->exportMovementsPdf($_GET, $idUsuario);
 }

@@ -1,11 +1,10 @@
 <?php
 // controllers/categoryReportController.php
-// Adaptador procedural hacia App\Controllers\CategoryReportController.
+// Adaptador procedural hacia App\Controllers\CategoryReportController (PDO).
 // Mantiene las variables y funciones esperadas por views/reports/category_report.php.
 
 require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../config/session.php';
-require_once __DIR__ . '/../config/connection.php';
 
 use App\Controllers\CategoryReportController;
 use App\Models\CategoryReportModel;
@@ -37,7 +36,7 @@ function a_centavos(float $valor): int
     return (new CategoryReportService())->toCents($valor);
 }
 
-$reportService    = new CategoryReportService(new CategoryReportModel($conn instanceof mysqli ? $conn : null));
+$reportService    = new CategoryReportService(new CategoryReportModel());
 $reportController = new CategoryReportController($reportService);
 
 $accion = is_string($_GET['action'] ?? null) ? $_GET['action'] : '';

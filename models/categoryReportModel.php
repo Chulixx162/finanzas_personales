@@ -1,9 +1,8 @@
 <?php
 // models/categoryReportModel.php
-// Adaptador de compatibilidad hacia App\Models\CategoryReportModel.
+// Adaptador de compatibilidad hacia App\Models\CategoryReportModel (PDO).
 
 require_once __DIR__ . '/../bootstrap.php';
-require_once __DIR__ . '/../config/connection.php';
 
 use App\Models\CategoryReportModel;
 
@@ -12,11 +11,10 @@ use App\Models\CategoryReportModel;
  */
 function obtener_modelo_reporte_categoria(): CategoryReportModel
 {
-    global $conn;
     static $model = null;
 
     if ($model === null) {
-        $model = new CategoryReportModel($conn instanceof mysqli ? $conn : null);
+        $model = new CategoryReportModel();
     }
 
     return $model;
