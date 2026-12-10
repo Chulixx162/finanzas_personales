@@ -39,10 +39,12 @@ services:
       DB_PASS: "${DB_PASS:?Define DB_PASS en .env.production}"
       MAIL_HOST: "${MAIL_HOST:-smtp.gmail.com}"
       MAIL_PORT: "${MAIL_PORT:-587}"
+      MAIL_ENCRYPTION: "${MAIL_ENCRYPTION:-tls}"
       MAIL_USERNAME: "${MAIL_USERNAME:-}"
       MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
       MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-}"
       MAIL_FROM_NAME: "${MAIL_FROM_NAME:-Finanzas Personales}"
+      MAIL_TIMEOUT: "${MAIL_TIMEOUT:-15}"
     depends_on:
       db:
         condition: service_healthy

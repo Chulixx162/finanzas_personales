@@ -1,153 +1,129 @@
 # MANUAL DE USUARIO:
 **Sistema de Gestión Financiera Personal y Presupuestos**
 
-**Instructor:**
-
-José de Jesús Motta Vargas
+**Instructor:** José de Jesús Motta Vargas  
+**Programa:** Análisis y Desarrollo de Software (ADSO)  
+**Centro de formación:** Centro de la Industria, la Empresa y los Servicios – SENA  
+**Ficha:** 3407799 · Neiva – Huila  
 
 **Integrantes:**
+- Julio Andrés Casanova Ramírez
+- Laura Daniela Isanoa Estrada
+- Karoll Nikol Coronado Bermeo
+- Juan Manuel Barreiro Polo
+- Jaime Andrés Ladino Montealegre
 
-Julio Andrés Casanova Ramírez
+---
 
-Laura Daniela Isanoa Estrada
+## Tabla de contenido
+1. [Introducción](#1-introducción)
+2. [Primeros pasos y autenticación](#2-primeros-pasos-y-autenticación)
+3. [Panel principal (Dashboard)](#3-panel-principal-dashboard)
+4. [Gestión de categorías y rubros](#4-gestión-de-categorías-y-rubros)
+5. [Registro y control de transacciones (Movimientos)](#5-registro-y-control-de-transacciones-movimientos)
+6. [Consulta de reportes financieros](#6-consulta-de-reportes-financieros)
+7. [Mi perfil (consulta y actualización de datos)](#7-mi-perfil-consulta-y-actualización-de-datos)
+8. [Manuales y anexos](#8-manuales-y-anexos)
+9. [Eliminar cuenta](#9-eliminar-cuenta)
 
-Karoll Nikol Coronado Bermeo
-
-Juan Manuel Barreiro Polo
-
-Jaime Andrés Ladino Montealegre
-
-**Programa:**
-
-Análisis y Desarrollo de Software (ADSO)
-
-**Centro de formación:**
-
-Centro de la Industria, la Empresa y los Servicios – SENA
-
-**Ficha:**
-
-3407799
-
-Neiva – Huila
+---
 
 ## 1. Introducción
 Bienvenido al **Manual de Usuario** del sistema de **Finanzas Personales**. Esta guía detalla paso a paso cómo interactuar con cada uno de los módulos de la plataforma para llevar un registro riguroso, claro y ordenado de su economía personal.
 
-## 2. Primeros Pasos y Autenticación
-### 2.1 Registro de Cuenta Nueva
+## 2. Primeros pasos y autenticación
 
-![Captura 1](img/user_manual/image13.png)
+### 2.1 Registro de cuenta nueva
 
-1.  Abra la aplicación web en su navegador ingresando la URL provista por su administrador o servidor local.
+![Captura 1: Pantalla de inicio](img/user_manual/image13.png)
 
->
+1. Abra la aplicación web en su navegador ingresando la URL provista por su administrador o servidor local.
 
-![Captura 2](img/user_manual/image3.png)
+![Captura 2: Formulario de registro](img/user_manual/image3.png)
 
-2.  Haga clic en la opción **¿No tienes cuenta? Regístrate**.
+2. Haga clic en la opción **¿No tienes cuenta? Regístrate** (o **Crear cuenta**).
+3. Ingrese su nombre completo, correo electrónico válido y una contraseña segura.
+4. Presione el botón **Crear cuenta**. El sistema lo redirigirá automáticamente a la pantalla de inicio de sesión.
 
-3.  Ingrese su nombre completo, correo electrónico válido y una contraseña segura.
+### 2.2 Inicio de sesión
 
-4.  Presione el botón **Crear Cuenta**. El sistema lo redirigirá automáticamente a la pantalla de inicio de sesión.
+![Captura 3: Formulario de inicio de sesión](img/user_manual/image9.png)
 
-### 2.2 Inicio de Sesión
+1. Ingrese su correo electrónico registrado y su contraseña en el formulario de acceso.
+2. Haga clic en **Iniciar sesión**. Si las credenciales son correctas, accederá al panel principal (**Dashboard**).
 
-![Captura 3](img/user_manual/image9.png)
+### 2.3 Cierre de sesión seguro
 
-1.  Ingrese su correo electrónico registrado y su contraseña en el formulario de acceso.
+![Captura 4: Botón de cierre de sesión](img/user_manual/image1.png)
 
-2.  Haga clic en **Iniciar Sesión**. Si las credenciales son correctas, accederá al panel principal (**Dashboard**).
+Para proteger sus datos financieros, nunca cierre simplemente la pestaña del navegador. Utilice siempre el botón **Cerrar sesión** ubicado en la barra superior de navegación.
 
-### 2.3 Cierre de Sesión Seguro
+## 3. Panel principal (Dashboard)
 
-![Captura 4](img/user_manual/image1.png)
-
-Para proteger sus datos financieros, nunca cierre simplemente la pestaña del navegador. Utilice siempre el botón **Cerrar Sesión** ubicado en la esquina superior o menú lateral del sistema.
-
-## 3. Panel Principal (Dashboard)
-
-![Captura 5](img/user_manual/image8.png)
+![Captura 5: Panel principal Dashboard](img/user_manual/image8.png)
 
 El Dashboard es su centro de control financiero. Al ingresar visualizará:
 
-- **Tarjetas Resumen:** Indicadores rápidos del balance total, ingresos totales del mes y egresos acumulados.
+- **Tarjetas resumen:** Indicadores rápidos del balance total, ingresos totales del mes y egresos acumulados.
+- **Accesos directos:** Botones para registrar un nuevo movimiento de manera inmediata o consultar los reportes recientes.
 
-- **Accesos Directos:** Botones para registrar un nuevo movimiento de manera inmediata o consultar los reportes recientes.
+## 4. Gestión de categorías y rubros
 
-## 4. Gestión de Categorías y Rubros
+![Captura 6: Módulo de categorías](img/user_manual/image12.png)
 
-![Captura 6](img/user_manual/image12.png)
+![Captura 7: Creación y edición de categorías](img/user_manual/image2.png)
 
-![Captura 7](img/user_manual/image2.png)
+Antes de registrar movimientos detallados, es recomendable configurar sus categorías y rubros:
 
-Antes de registrar movimientos detallados, es recomendable configurar sus categorías:
+1. Diríjase al menú **Categorías**.
+2. Podrá distinguir entre categorías de tipo **Ingreso** o tipo **Egreso** (por ejemplo: *Salario, Alimentación, Transporte, Servicios*).
+3. Utilice el botón **+ Nueva Categoría** para agregar etiquetas personalizadas según sus necesidades de control presupuestario.
+4. Desde **Rubros**, asigne montos proyectados por periodo a cada categoría para controlar sus límites de gasto.
 
-1.  Diríjase al menú **Categorías**.
+## 5. Registro y control de transacciones (Movimientos)
 
-2.  Podrá distinguir entre categorías de tipo **Ingreso** o tipo **Egreso** (por ejemplo: *Salario, Alimentación, Transporte, Servicios*).
-
-3.  Utilice los botones de **Nueva Categoría** para agregar etiquetas personalizadas según sus necesidades de control presupuestario.
-
-## 5. Registro y Control de Transacciones (Movimientos)
-
-![Captura 8](img/user_manual/image4.png)
+![Captura 8: Módulo de movimientos](img/user_manual/image4.png)
 
 El núcleo de la aplicación radica en el registro diario de sus ingresos y gastos:
 
-1.  Ingrese al módulo **Movimientos** o **Transacciones**.
+1. Ingrese al módulo **Movimientos**.
+2. Haga clic en **Registrar Nuevo Movimiento**.
+3. Complete el formulario detallando:
+   - **Tipo:** Seleccione si se trata de un ingreso o un gasto.
+   - **Categoría / Rubro:** Elija una de las opciones configuradas previamente.
+   - **Monto:** Ingrese la cantidad numérica exacta (ej. `150000`).
+   - **Fecha:** Seleccione la fecha en que ocurrió la transacción.
+   - **Descripción (opcional):** Agregue notas breves sobre el concepto del movimiento.
+4. Haga clic en **Guardar**. El registro se actualizará de inmediato en sus balances e historiales.
 
-2.  Haga clic en **Registrar Nuevo Movimiento**.
+## 6. Consulta de reportes financieros
 
-3.  Complete el formulario detallando:
+![Captura 9: Reportes financieros](img/user_manual/image6.png)
 
-    - **Tipo:** Seleccione si se trata de un ingreso o un egreso.
+![Captura 10: Filtros y detalle de reportes](img/user_manual/image10.png)
 
-    - **Categoría:** Elija una de las categorías configuradas previamente.
+1. Navegue al apartado de **Reportes**.
+2. Utilice los filtros interactivos por **rango de fechas** (desde / hasta) para acotar la visualización de sus movimientos.
+3. Analice el comportamiento de sus finanzas agrupadas por categorías para identificar áreas de oportunidad en su ahorro personal.
 
-    - **Monto:** Ingrese la cantidad numérica exacta (ej. 150.00).
+## 7. Mi perfil (consulta y actualización de datos)
 
-    - **Fecha:** Seleccione la fecha en que ocurrió la transacción.
+![Captura 11: Perfil de usuario](img/user_manual/image5.png)
 
-    - **Descripción (Opcional):** Agregue notas breves sobre el concepto del gasto o ingreso.
+1. En el apartado **Mi perfil** encontrará todos los datos de su cuenta:
+   - Nombre del usuario.
+   - Correo electrónico del usuario.
+   - Confirmación o cambio de contraseña.
+2. En la parte superior del formulario puede guardar los cambios o actualizaciones de su perfil.
 
-4.  Haga clic en **Guardar**. El registro se actualizará de inmediato en sus balances e historiales.
+## 8. Manuales y anexos
 
-## 6. Consulta de Reportes Financieros
+![Captura 12: Manuales y anexos en el perfil](img/user_manual/image11.png)
 
-![Captura 9](img/user_manual/image6.png)
+En este apartado encontrará toda la documentación oficial del proyecto (manuales y anexos) para consultar su funcionamiento, arquitectura y garantías de uso.
 
-![Captura 10](img/user_manual/image10.png)
+## 9. Eliminar cuenta
 
-1.  Navegue al apartado de **Reportes**.
+![Captura 13: Opción para eliminar cuenta](img/user_manual/image7.png)
 
-2.  Utilice los filtros interactivos por **rango de fechas** (desde / hasta) para acotar la visualización de sus movimientos.
-
-3.  Analice el comportamiento de sus finanzas agrupadas por categorías para identificar áreas de oportunidad en su ahorro personal.
-
-## 7. Consultas de información personal modificaciones o actualizaciones (Mi perfil)
-
-![Captura 11](img/user_manual/image5.png)
-
-1.  Apartado del perfil de usuario con todos los datos de la cuenta..
-
-- Nombre del usuario
-
-- Correo electrónico del usuario.
-
-- Confirmación de la contraseña
-
-2.  En la parte superior se guardan los cambios o actualizaciones del perfil del usuario.
-
-## 8. Manuales y anexos.
->
-
-![Captura 12](img/user_manual/image11.png)
-
-En este apartado se encontrará toda la información correspondiente al proyecto esto para garantizar que el usuario tenga total seguridad de este y conozca todo al respecto.
-
-## 8. Eliminar cuenta.
-
-![Captura 13](img/user_manual/image7.png)
-
-En este apartado el usuario tendrá la opción de eliminar la cuenta con el botón “Eliminar mi cuenta” si así lo desea.
+En la parte inferior de **Mi perfil**, el usuario dispone de la opción **Eliminar mi cuenta** en caso de querer dar de baja su registro de forma permanente.

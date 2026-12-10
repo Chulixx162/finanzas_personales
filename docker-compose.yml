@@ -33,13 +33,15 @@ services:
       DB_NAME: finanzas_personales
       DB_USER: finanzas
       DB_PASS: finanzas
-      # Correo (recuperar contraseña): se toma de tu .env si lo defines.
+      # Correo (bienvenida y recuperar contraseña): se toma de tu .env si lo defines.
       MAIL_HOST: "${MAIL_HOST:-smtp.gmail.com}"
       MAIL_PORT: "${MAIL_PORT:-587}"
+      MAIL_ENCRYPTION: "${MAIL_ENCRYPTION:-tls}"
       MAIL_USERNAME: "${MAIL_USERNAME:-}"
       MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
       MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-}"
       MAIL_FROM_NAME: "Finanzas Personales"
+      MAIL_TIMEOUT: "${MAIL_TIMEOUT:-15}"
     volumes:
       - .:/var/www/html
     depends_on:

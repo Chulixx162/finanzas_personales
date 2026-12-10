@@ -1,31 +1,13 @@
 <?php
 // controllers/logoutController.php
-// Cierra la sesión y lleva al usuario a la página de inicio.
+// Adaptador procedural hacia App\Controllers\AuthController.
 
+require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../config/session.php';
+
+use App\Controllers\AuthController;
+
 iniciar_sesion_segura();
 
-// Solo se cierra sesión por POST (el botón "Cerrar sesión" del navbar).
-// Si alguien entra escribiendo la URL (GET) no se cierra nada.
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    $destino = isset($_SESSION['user_id'])
-        ? 'views/users/dashboard.php'
-        : 'public/index.php';
-
-    redirigir($destino);
-}
-
-// 1. Borrar variables, cookie y archivo de sesión.
-destruir_sesion();
-
-// 2. Que el navegador no conserve ninguna página privada en su caché
-//    (así el botón "atrás" no puede mostrar la cuenta).
-enviar_cabeceras_privadas();
-
-if (app_es_https() && !headers_sent()) {
-    // Vacía la caché del sitio en los navegadores que lo soportan (solo HTTPS).
-    header('Clear-Site-Data: "cache"');
-}
-
-// 3. Volver a la página de inicio.
-redirigir('public/index.php');
+$controller = new AuthController();
+$controller->logout((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));

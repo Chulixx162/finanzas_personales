@@ -4,17 +4,16 @@ $active = 'rubros';
 
 $_GET['action'] = 'edit';
 require_once __DIR__ . '/../../controllers/rubrosController.php';
-require_once __DIR__ . '/../../config/connection.php';
 
 $h = fn($texto) => htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
 
-// Datos para avisar en pantalla cuánto se puede asignar sin pasar del presupuesto.
-$cupoJson = '';
-if (!empty($rubroEdit)) {
-    $cupo = obtenerCupoRubros($conn, (int) $idUsuario, (int) $rubroEdit['id_rubro']);
+// Datos de cupo preparados por el controlador para avisar cuánto se puede asignar.
+$cupoJson = $cupoJson ?? '';
+if ($cupoJson === '' && !empty($rubroEdit)) {
+    $cupo      = obtenerCupoRubros(null, (int) $idUsuario, (int) $rubroEdit['id_rubro']);
     $actualIni = rubro_indice_mes((string) $rubroEdit['fecha_inicio']);
     $actualFin = rubro_indice_mes((string) $rubroEdit['fecha_fin']);
-    $cupoJson = json_encode([
+    $cupoJson  = json_encode([
         'presupuesto' => $cupo['presupuesto'],
         'rubros'      => $cupo['rubros'],
         'mesActual'   => rubro_mes_actual(),
