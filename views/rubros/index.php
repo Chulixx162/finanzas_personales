@@ -120,6 +120,9 @@ require_once __DIR__ . '/../../controllers/rubrosController.php';
 
                                 <td class="text-right c-monto">
                                     <?= '$' . number_format((float)($rubro['monto_proyectado'] ?? 0), 0, ',', '.') ?>
+                                    <span class="rubro-uso-movil">
+                                        Gastado: <?= $h(rubro_pesos($rubro['total_gastos'] ?? 0)) ?> (<?= (int) round($uso) ?>&nbsp;%)
+                                    </span>
                                 </td>
 
                                 <td class="c-periodo" data-label="Periodo">
