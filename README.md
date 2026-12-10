@@ -124,13 +124,32 @@ La aplicación sigue un proceso sencillo de planificación y seguimiento financi
 
 ##  Tecnologías
 
-> Esta sección se actualizará con las tecnologías efectivamente implementadas en el proyecto.
-
-- **Frontend:** HTML, JS, CSS.
-- **Backend:** PHP.
+- **Frontend:** HTML5, CSS3, JavaScript.
+- **Backend:** PHP 8+ (migración progresiva a POO con autoload **PSR-4** vía Composer).
+- **Dependencias PHP:** `vlucas/phpdotenv` y `phpmailer/phpmailer`.
 - **Base de datos:** MySQL.
+- **Contenedores:** Docker y Docker Compose.
 - **Control de versiones:** Git y GitHub.
-- **Despliegue:** Hosting web.
+
+##  Estructura del proyecto
+
+```text
+finanzas_personales/
+├── bootstrap.php          # Arranque central (autoload PSR-4 y variables .env)
+├── composer.json          # Dependencias y mapeo PSR-4 ("App\\": "src/")
+├── src/                   # Arquitectura orientada a objetos (POO)
+│   ├── Core/              # Núcleo (App, Session, Auth, Csrf)
+│   ├── Entities/          # Entidades del dominio
+│   ├── Models/            # Modelos / repositorios de datos
+│   ├── Controllers/       # Controladores POO
+│   └── Services/          # Servicios de aplicación (ej. DocumentCatalog)
+├── config/                # Configuración y compatibilidad procedural
+├── controllers/           # Controladores procedurales activos
+├── models/                # Modelos procedurales activos
+├── views/                 # Vistas HTML/PHP
+├── database/              # Esquemas y migraciones SQL
+└── public/                # Recursos públicos, CSS, JS, imágenes y docs/
+```
 
 ##  Documentación
 
