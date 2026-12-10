@@ -1,28 +1,37 @@
 <?php
 // config/documents.php
-// Catálogo de manuales y anexos. Delega en App\Services\DocumentCatalog
+// Catálogo de manuales y anexos. Delega en App\Services\DocumentService
 // manteniendo las funciones procedurales por compatibilidad.
 
 require_once dirname(__DIR__) . '/bootstrap.php';
 
 use App\Services\DocumentCatalog;
+use App\Services\DocumentService;
 
 const CARPETA_DOCUMENTOS = __DIR__ . '/../public/docs/';
 const EXTENSIONES_DOCUMENTO = DocumentCatalog::EXTENSIONS;
 const CARPETA_VIDEOS = __DIR__ . '/../public/video/';
 
 /**
+ * Instancia compartida del servicio de documentos.
+ */
+function obtener_servicio_documentos(): DocumentService
+{
+    static $service = null;
+
+    if ($service === null) {
+        $service = new DocumentService(new DocumentCatalog(CARPETA_DOCUMENTOS, CARPETA_VIDEOS));
+    }
+
+    return $service;
+}
+
+/**
  * Instancia compartida del catálogo de documentos.
  */
 function obtener_catalogo_documentos(): DocumentCatalog
 {
-    static $catalog = null;
-
-    if ($catalog === null) {
-        $catalog = new DocumentCatalog(CARPETA_DOCUMENTOS, CARPETA_VIDEOS);
-    }
-
-    return $catalog;
+    return obtener_servicio_documentos()->getCatalog();
 }
 
 /**
@@ -31,7 +40,7 @@ function obtener_catalogo_documentos(): DocumentCatalog
  */
 function catalogo_documentos(): array
 {
-    return obtener_catalogo_documentos()->all();
+    return obtener_servicio_documentos()->all();
 }
 
 /**
@@ -40,7 +49,7 @@ function catalogo_documentos(): array
  */
 function buscar_documento(string $clave): ?array
 {
-    return obtener_catalogo_documentos()->find($clave);
+    return obtener_servicio_documentos()->find($clave);
 }
 
 /**
@@ -48,5 +57,5 @@ function buscar_documento(string $clave): ?array
  */
 function titulo_documento(string $clave): string
 {
-    return obtener_catalogo_documentos()->title($clave);
+    return obtener_servicio_documentos()->title($clave);
 }
