@@ -7,16 +7,17 @@ require_once __DIR__ . '/../../controllers/rubrosController.php';
 
 $h = fn($texto) => htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
 
-// Datos para avisar en pantalla cuánto se puede asignar sin pasar del presupuesto.
-/** @var mysqli $conn */
-/** @var int $idUsuario */
-$cupo = obtenerCupoRubros($conn, (int) $idUsuario);
-$cupoJson = json_encode([
-    'presupuesto' => $cupo['presupuesto'],
-    'rubros'      => $cupo['rubros'],
-    'mesActual'   => rubro_mes_actual(),
-    'actual'      => null,
-]);
+// Datos de cupo preparados por el controlador para avisar cuánto se puede asignar.
+$cupoJson = $cupoJson ?? '';
+if ($cupoJson === '') {
+    $cupo     = obtenerCupoRubros(null, (int) $idUsuario);
+    $cupoJson = json_encode([
+        'presupuesto' => $cupo['presupuesto'],
+        'rubros'      => $cupo['rubros'],
+        'mesActual'   => rubro_mes_actual(),
+        'actual'      => null,
+    ]);
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
