@@ -31,9 +31,9 @@ Centro de la Industria, la Empresa y los Servicios – SENA
 Neiva – Huila
 
 ## Introducción y Propósito del Documento
-Este documento consolida el **Log de Defectos y Registro de Errores de Software (Bug Log)** identificados durante las revisiones de diseño, inspecciones de código y ciclos de prueba del *Sistema de Gestión Financiera Personal y Presupuestos*. Los casos reportados están alineados con la versión vigente de la Especificación de Requisitos de Software (SRS v2) y el Plan de Aseguramiento de Calidad (PAC).
+Este documento consolida el **Log de Defectos y Registro de Errores de Software (Bug Log)** identificados durante las revisiones de diseño, inspecciones de código y ciclos de prueba del *Sistema de Gestión Financiera Personal y Presupuestos*. Los casos reportados están alineados con la versión vigente de la Especificación de Requisitos de Software (SRS) y el Plan de Aseguramiento de Calidad (PAC).
 
-Cada registro sigue la estructura normalizada del **Anexo A del PAC**, detallando la severidad, el procedimiento de reproducción, la falla obtenida, el comportamiento esperado, la solución técnica implementada en el stack tecnológico (**PHP estructurado, MySQL/PDO-mysqli, HTML5 y CSS3 en Laragon**) y su correspondiente estado de verificación.
+Cada registro sigue la estructura normalizada del **sección 7.4 del PAC**, detallando la severidad, el procedimiento de reproducción, la falla obtenida, el comportamiento esperado, la solución técnica implementada en el stack tecnológico (**PHP estructurado en la versión anterior y PHP orientado a objetos con autoload PSR-4 tras la migración, MySQL/PDO, HTML5 y CSS3 en Laragon**) y su correspondiente estado de verificación.
 
 ##
 
@@ -49,7 +49,7 @@ Cada registro sigue la estructura normalizada del **Anexo A del PAC**, detalland
 
 - **Descripción y pasos para reproducir:**
 
-  1.  Comparar las secciones del SRS v1 donde se mencionaban 4 o 5 tablas contra el alcance de presupuestos.
+  1.  Comparar las secciones de la versión anterior del SRS donde se mencionaban 4 o 5 tablas contra el alcance de presupuestos.
 
   2.  Notar el uso ambiguo de "rubros" y "presupuestos" para referirse al mismo concepto.
 
@@ -57,7 +57,7 @@ Cada registro sigue la estructura normalizada del **Anexo A del PAC**, detalland
 
 - **Resultado esperado:** Unificación del modelo en 6 tablas fijas (usuarios, categorias, movimientos, presupuestos, presupuesto_categoria y rubros), aclarando que solo los rubros tienen monto presupuestado.
 
-- **Solución Aplicada:** Se actualizó la especificación al SRS v2 y PAC v2, estableciendo que la tabla intermedia presupuesto_categoria no almacena montos y los gastos se asocian de forma opcional a un rubro_id.
+- **Solución Aplicada:** Se actualizaron el SRS y el PAC, estableciendo que la tabla intermedia presupuesto_categoria no almacena montos y los gastos se asocian de forma opcional a un rubro_id.
 
 - **Estado:** Corregido / Cerrado
 
@@ -406,7 +406,7 @@ exit();
 
 - **Origen / Módulo:** Sección 3.3 del PAC / Control de Versiones (Git)
 
-- **Requisito afectado:** RNF-19 / Estándares de Control de Versiones
+- **Requisito afectado:** Sección 3.3 del PAC / Estándares de Control de Versiones
 
 - **Severidad:** **Media**
 
@@ -496,7 +496,7 @@ taskkill /PID \<PID_NUMERO\> /F
 ## 2. Tabla Resumen Ejecutiva de Defectos (Bug Log)
 | **ID Defecto** | **Módulo / Requisito**     | **Severidad** | **Descripción Resumida**                                                           | **Estado** |
 |----------------|----------------------------|---------------|------------------------------------------------------------------------------------|------------|
-| **DEF-001**    | Inspección / Documentación | Media         | Inconsistencia en el conteo de tablas y término rubro/presupuesto en la versión 1. | Cerrado    |
+| **DEF-001**    | Inspección / Documentación | Media         | Inconsistencia en el conteo de tablas y término rubro/presupuesto en la versión anterior del SRS. | Cerrado    |
 | **DEF-002**    | RF-06 / ERF-06.5           | Alta          | Exceso de presupuesto al insertar/editar rubros sin validación total.              | Verificado |
 | **DEF-003**    | RF-09 / ERF-09.4           | Crítica       | Vulnerabilidad IDOR en URL y formularios al manipular ID de registros ajenos.      | Cerrado    |
 | **DEF-004**    | RF-03, RF-06 / RNF-09      | Alta          | Error de Foreign Key / Borrado en cascada no deseado al eliminar un rubro.         | Verificado |
@@ -510,7 +510,7 @@ taskkill /PID \<PID_NUMERO\> /F
 ##
 
 ## 3. Sugerencias Técnicas y Recomendaciones para el Equipo
-Para garantizar que el sistema cumpla con las metas de calidad estipuladas en el PAC (cobertura del 100% de los 69 casos de prueba y 0 defectos críticos/altos abiertos para la entrega), se establecen los siguientes lineamientos:
+Para garantizar que el sistema cumpla con las metas de calidad estipuladas en el PAC (cobertura del 100% de los 81 casos de prueba y 0 defectos críticos/altos abiertos para la entrega), se establecen los siguientes lineamientos:
 
 1.  **Centralización del Middleware de Seguridad:** Implementar un script maestro (ej. seguridad.php) que se incluya en el encabezado de cada página. Este script debe unificar la verificación de sesión, el control de expiración de 30 minutos (RNF-05) y el saneamiento básico de datos.
 
