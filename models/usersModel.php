@@ -11,7 +11,7 @@ require_once __DIR__ . '/../config/connection.php';
  */
 function usuarios_liberar_resultados(): void
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     while (mysqli_more_results($conn) && mysqli_next_result($conn)) {
         // Solo se consumen los resultados restantes.
@@ -21,7 +21,7 @@ function usuarios_liberar_resultados(): void
 /** Datos del usuario para mostrar (sin la contraseña). */
 function obtener_usuario_por_id(int $id): ?array
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $sql = 'CALL sp_obtener_usuario_por_id(?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -50,7 +50,7 @@ function obtener_usuario_por_id(int $id): ?array
 /** Usuario con su contraseña cifrada, para el inicio de sesión. */
 function obtener_usuario_por_email($email)
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $sql = 'CALL sp_obtener_usuario_por_email(?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -79,7 +79,7 @@ function obtener_usuario_por_email($email)
 /** Id y contraseña cifrada del usuario, para confirmar su contraseña actual. */
 function obtener_credenciales_usuario(int $id): ?array
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $sql = 'CALL sp_obtener_credenciales_usuario(?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -108,7 +108,7 @@ function obtener_credenciales_usuario(int $id): ?array
 /** Indica si el correo pertenece a otro usuario distinto de $idExcluido. */
 function correo_en_uso(string $correo, int $idExcluido): bool
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $sql = 'CALL sp_correo_en_uso(?, ?)';
     $stmt = mysqli_prepare($conn, $sql);
@@ -136,7 +136,7 @@ function correo_en_uso(string $correo, int $idExcluido): bool
 
 function crear_usuario($nombre, $email, $password)
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     // Cifrado seguro de la contraseña
     $password_encriptada = password_hash($password, PASSWORD_BCRYPT);
@@ -168,7 +168,7 @@ function actualizar_usuario(
     string $correo,
     string $nuevaContrasena = ''
 ): bool {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     // NULL le indica al procedimiento que conserve la contraseña actual.
     $hash = $nuevaContrasena !== ''
@@ -198,7 +198,7 @@ function actualizar_usuario(
 /** Elimina al usuario y todos sus datos. Devuelve true si se borró la cuenta. */
 function eliminar_usuario(int $id): bool
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $sql = 'CALL sp_eliminar_usuario(?)';
     $stmt = mysqli_prepare($conn, $sql);
