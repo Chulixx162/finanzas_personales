@@ -84,6 +84,23 @@ $valorHasta = es_fecha_valida($hasta) ? $hasta : '';
             <div class="filter-actions">
                 <button type="submit" class="filter-btn filter-btn--apply">Aplicar filtros</button>
                 <a class="filter-btn filter-btn--clear" href="category_report.php">Limpiar filtros</a>
+                <?php if ($errorPeriodo === null && $errorReporte === null): ?>
+                    <?php
+                    $exportQuery = http_build_query([
+                        'periodo' => $periodo,
+                        'desde'   => $desdeEntrada,
+                        'hasta'   => $hastaEntrada,
+                    ]);
+                    ?>
+                    <a class="filter-btn filter-btn--clear"
+                        href="../../controllers/categoryReportController.php?action=export_csv&<?= $h($exportQuery) ?>">
+                        Exportar CSV
+                    </a>
+                    <a class="filter-btn filter-btn--clear" target="_blank" rel="noopener"
+                        href="../../controllers/categoryReportController.php?action=export_pdf&<?= $h($exportQuery) ?>">
+                        Exportar PDF
+                    </a>
+                <?php endif; ?>
             </div>
         </form>
 
