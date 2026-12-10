@@ -11,7 +11,7 @@ require_once __DIR__ . '/rubrosModel.php';
  */
 function obtener_historial_presupuesto(int $idUsuario): array
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $historial = [];
 
@@ -57,7 +57,7 @@ function obtener_historial_presupuesto(int $idUsuario): array
  */
 function obtener_presupuesto_actual(int $idUsuario): ?float
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
 
@@ -94,7 +94,7 @@ function obtener_presupuesto_actual(int $idUsuario): ?float
  */
 function actualizar_presupuesto_mensual(int $idUsuario, float$nuevoPresupuesto): bool
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     try {
         $stmt = mysqli_prepare($conn, 'CALL sp_actualizar_presupuesto(?, ?)');
@@ -127,7 +127,7 @@ function actualizar_presupuesto_mensual(int $idUsuario, float$nuevoPresupuesto):
  */
 function obtener_uso_presupuesto(int $idUsuario): array
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $uso    = [];$inicio = date('Y-m-01');
     $fin    = date('Y-m-01', strtotime('+1 month', strtotime($inicio)));
@@ -186,7 +186,7 @@ function obtener_uso_presupuesto(int $idUsuario): array
  */
 function obtener_max_asignado_mensual(int $idUsuario): float
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     return rubro_max_asignado(obtenerCupoRubros($conn,$idUsuario));
 }
@@ -196,7 +196,7 @@ function obtener_max_asignado_mensual(int $idUsuario): float
  */
 function obtener_movimientos_reporte(int $idUsuario): array
 {
-    $conn = \App\Core\Database::getInstance()->getConnection();
+    global $conn;
 
     $movimientos = [];$sql = '
         SELECT

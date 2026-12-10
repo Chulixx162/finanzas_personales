@@ -6,36 +6,35 @@ namespace App\Models;
 
 use App\Core\Database;
 use InvalidArgumentException;
-use mysqli;
-use mysqli_result;
-use mysqli_sql_exception;
-use mysqli_stmt;
+use PDO;
+use PDOException;
+use PDOStatement;
 use RuntimeException;
 use Throwable;
 
 /**
- * Modelo base abstracto para todos los modelos de acceso a datos.
+ * Modelo base abstracto para todos los modelos de acceso a datos con PDO.
  *
  * Centraliza:
- * - Inyección de la conexión MySQL por constructor (sin global $conn).
+ * - Inyección de la conexión PDO / Database por constructor (sin global $conn).
  * - Consultas preparadas seguras (SELECT, INSERT, UPDATE, DELETE).
  * - Ejecución centralizada de procedimientos almacenados (CALL sp_...)
- *   y liberación automática de resultados pendientes.
- * - Manejo y registro centralizado de errores en logs.
+ *   y liberación automática de conjuntos de resultados pendientes.
+ * - Manejo de transacciones y registro centralizado de errores en logs.
  */
 abstract class BaseModel
 {
     protected Database $database;
-    protected mysqli $connection;
+    protected PDO $connection;
     protected ?string $lastError = null;
 
     /**
-     * Inyecta la instancia de Database por constructor (usa la instancia compartida si se omite).
+     * Inyecta Database y/o una instancia PDO por constructor (usa la instancia compartida si se omite).
      */
-    public function __construct(?Database $database = null)
+    public function __construct(?Database $database = null, ?PDO $connection = null)
     {
         $this->database   = $database ?? Database::getInstance();
-        $this->connection = $this->database->getConnection();
+        $this->connection = $connection ?? $this->database->getConnection();
     }
 
     /**
@@ -55,9 +54,9 @@ abstract class BaseModel
     }
 
     /**
-     * Devuelve la conexión mysqli activa del modelo.
+     * Devuelve la conexión PDO activa del modelo.
      */
-    protected function getConnection(): mysqli
+    protected function getConnection(): PDO
     {
         return $this->connection;
     }
@@ -65,26 +64,19 @@ abstract class BaseModel
     /**
      * Ejecuta una consulta preparada SELECT y devuelve todas las filas como arreglos asociativos.
      *
-     * @param array<int, mixed> $params
+     * @param array<int|string, mixed> $params
      * @return array<int, array<string, mixed>>
-     * @throws mysqli_sql_exception|RuntimeException
+     * @throws PDOException|RuntimeException
      */
-    protected function query(string $sql, array $params = [], string $types = ''): array
+    protected function query(string $sql, array $params = []): array
     {
         $stmt = null;
 
         try {
-            $stmt   = $this->prepareAndExecute($sql, $params, $types);
-            $result = $stmt->get_result();
+            $stmt = $this->prepareAndExecute($sql, $params);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            if (!$result instanceof mysqli_result) {
-                return [];
-            }
-
-            $rows = $result->fetch_all(MYSQLI_ASSOC);
-            $result->free();
-
-            return $rows;
+            return is_array($rows) ? $rows : [];
         } catch (Throwable $e) {
             $this->logError('query', $e);
             throw $e;
@@ -96,26 +88,36 @@ abstract class BaseModel
     /**
      * Ejecuta una consulta preparada SELECT y devuelve únicamente la primera fila o null.
      *
-     * @param array<int, mixed> $params
+     * @param array<int|string, mixed> $params
      * @return array<string, mixed>|null
-     * @throws mysqli_sql_exception|RuntimeException
+     * @throws PDOException|RuntimeException
      */
-    protected function queryOne(string $sql, array $params = [], string $types = ''): ?array
+    protected function queryOne(string $sql, array $params = []): ?array
     {
-        $rows = $this->query($sql, $params, $types);
+        $stmt = null;
 
-        return $rows[0] ?? null;
+        try {
+            $stmt = $this->prepareAndExecute($sql, $params);
+            $row  = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            return is_array($row) ? $row : null;
+        } catch (Throwable $e) {
+            $this->logError('queryOne', $e);
+            throw $e;
+        } finally {
+            $this->closeStatement($stmt);
+        }
     }
 
     /**
      * Ejecuta una consulta preparada SELECT y devuelve el valor de la primera columna de la primera fila.
      *
-     * @param array<int, mixed> $params
-     * @throws mysqli_sql_exception|RuntimeException
+     * @param array<int|string, mixed> $params
+     * @throws PDOException|RuntimeException
      */
-    protected function queryScalar(string $sql, array $params = [], string $types = ''): mixed
+    protected function queryScalar(string $sql, array $params = []): mixed
     {
-        $row = $this->queryOne($sql, $params, $types);
+        $row = $this->queryOne($sql, $params);
 
         if ($row === null || $row === []) {
             return null;
@@ -127,15 +129,15 @@ abstract class BaseModel
     /**
      * Ejecuta una sentencia preparada de escritura (INSERT, UPDATE, DELETE).
      *
-     * @param array<int, mixed> $params
-     * @throws mysqli_sql_exception|RuntimeException
+     * @param array<int|string, mixed> $params
+     * @throws PDOException|RuntimeException
      */
-    protected function execute(string $sql, array $params = [], string $types = ''): bool
+    protected function execute(string $sql, array $params = []): bool
     {
         $stmt = null;
 
         try {
-            $stmt = $this->prepareAndExecute($sql, $params, $types);
+            $stmt = $this->prepareAndExecute($sql, $params);
 
             return true;
         } catch (Throwable $e) {
@@ -149,17 +151,17 @@ abstract class BaseModel
     /**
      * Ejecuta una sentencia preparada de escritura y devuelve el número de filas afectadas.
      *
-     * @param array<int, mixed> $params
-     * @throws mysqli_sql_exception|RuntimeException
+     * @param array<int|string, mixed> $params
+     * @throws PDOException|RuntimeException
      */
-    protected function executeAffected(string $sql, array $params = [], string $types = ''): int
+    protected function executeAffected(string $sql, array $params = []): int
     {
         $stmt = null;
 
         try {
-            $stmt = $this->prepareAndExecute($sql, $params, $types);
+            $stmt = $this->prepareAndExecute($sql, $params);
 
-            return (int) $stmt->affected_rows;
+            return $stmt->rowCount();
         } catch (Throwable $e) {
             $this->logError('executeAffected', $e);
             throw $e;
@@ -173,98 +175,91 @@ abstract class BaseModel
      */
     protected function lastInsertId(): int
     {
-        return (int) $this->connection->insert_id;
+        return (int) $this->connection->lastInsertId();
     }
 
     /**
      * Ejecuta un procedimiento almacenado (CALL sp_...) y devuelve todas sus filas,
-     * liberando automáticamente los resultados pendientes en la conexión.
+     * liberando automáticamente los conjuntos de resultados pendientes.
      *
-     * @param array<int, mixed> $params
+     * @param array<int|string, mixed> $params
      * @return array<int, array<string, mixed>>
-     * @throws InvalidArgumentException|mysqli_sql_exception|RuntimeException
+     * @throws InvalidArgumentException|PDOException|RuntimeException
      */
-    protected function callProcedure(string $procedureName, array $params = [], string $types = ''): array
+    protected function callProcedure(string $procedureName, array $params = []): array
     {
         $sql  = $this->buildProcedureCallSql($procedureName, count($params));
         $stmt = null;
 
         try {
-            $stmt   = $this->prepareAndExecute($sql, $params, $types);
-            $result = $stmt->get_result();
+            $stmt = $this->prepareAndExecute($sql, array_values($params));
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            if (!$result instanceof mysqli_result) {
-                return [];
-            }
-
-            $rows = $result->fetch_all(MYSQLI_ASSOC);
-            $result->free();
-
-            return $rows;
+            return is_array($rows) ? $rows : [];
         } catch (Throwable $e) {
             $this->logError('callProcedure:' . $procedureName, $e);
             throw $e;
         } finally {
-            $this->closeStatement($stmt);
-            $this->clearPendingResults();
+            $this->clearPendingResults($stmt);
         }
     }
 
     /**
      * Ejecuta un procedimiento almacenado (CALL sp_...) y devuelve la primera fila o null.
      *
-     * @param array<int, mixed> $params
+     * @param array<int|string, mixed> $params
      * @return array<string, mixed>|null
-     * @throws InvalidArgumentException|mysqli_sql_exception|RuntimeException
+     * @throws InvalidArgumentException|PDOException|RuntimeException
      */
-    protected function callProcedureOne(string $procedureName, array $params = [], string $types = ''): ?array
+    protected function callProcedureOne(string $procedureName, array $params = []): ?array
     {
-        $rows = $this->callProcedure($procedureName, $params, $types);
+        $rows = $this->callProcedure($procedureName, $params);
 
         return $rows[0] ?? null;
     }
 
     /**
      * Ejecuta un procedimiento almacenado (CALL sp_...) sin conjunto de resultados de lectura,
-     * liberando automáticamente los resultados pendientes en la conexión.
+     * liberando automáticamente los conjuntos de resultados pendientes.
      *
-     * @param array<int, mixed> $params
-     * @throws InvalidArgumentException|mysqli_sql_exception|RuntimeException
+     * @param array<int|string, mixed> $params
+     * @throws InvalidArgumentException|PDOException|RuntimeException
      */
-    protected function callProcedureExecute(string $procedureName, array $params = [], string $types = ''): bool
+    protected function callProcedureExecute(string $procedureName, array $params = []): bool
     {
         $sql  = $this->buildProcedureCallSql($procedureName, count($params));
         $stmt = null;
 
         try {
-            $stmt = $this->prepareAndExecute($sql, $params, $types);
+            $stmt = $this->prepareAndExecute($sql, array_values($params));
 
             return true;
         } catch (Throwable $e) {
             $this->logError('callProcedureExecute:' . $procedureName, $e);
             throw $e;
         } finally {
-            $this->closeStatement($stmt);
-            $this->clearPendingResults();
+            $this->clearPendingResults($stmt);
         }
     }
 
     /**
      * Consume y libera todos los conjuntos de resultados pendientes dejados por un CALL,
-     * evitando el error "Commands out of sync" en consultas posteriores sobre la misma conexión.
+     * evitando errores de cursores pendientes en consultas posteriores sobre la misma conexión.
      */
-    protected function clearPendingResults(): void
+    protected function clearPendingResults(?PDOStatement $stmt = null): void
     {
-        try {
-            while ($this->connection->more_results() && $this->connection->next_result()) {
-                $extraResult = $this->connection->store_result();
+        if (!$stmt instanceof PDOStatement) {
+            return;
+        }
 
-                if ($extraResult instanceof mysqli_result) {
-                    $extraResult->free();
-                }
+        try {
+            while ($stmt->nextRowset()) {
+                // Drenar conjuntos de resultados adicionales del procedimiento almacenado.
             }
-        } catch (mysqli_sql_exception $e) {
-            $this->logError('clearPendingResults', $e);
+        } catch (PDOException $e) {
+            // Algunos drivers o sentencias sin múltiples conjuntos lanzan excepción al llamar nextRowset().
+        } finally {
+            $this->closeStatement($stmt);
         }
     }
 
@@ -278,15 +273,21 @@ abstract class BaseModel
      */
     protected function transaction(callable $callback): mixed
     {
-        $this->database->beginTransaction();
+        $this->connection->beginTransaction();
 
         try {
             $result = $callback();
-            $this->database->commit();
+
+            if ($this->connection->inTransaction()) {
+                $this->connection->commit();
+            }
 
             return $result;
         } catch (Throwable $e) {
-            $this->database->rollback();
+            if ($this->connection->inTransaction()) {
+                $this->connection->rollBack();
+            }
+
             $this->logError('transaction', $e);
             throw $e;
         }
@@ -310,43 +311,58 @@ abstract class BaseModel
     }
 
     /**
-     * Prepara, enlaza parámetros y ejecuta una sentencia SQL.
+     * Prepara, enlaza parámetros con sus tipos PDO y ejecuta una sentencia SQL.
      *
-     * @param array<int, mixed> $params
-     * @throws mysqli_sql_exception|RuntimeException
+     * @param array<int|string, mixed> $params
+     * @throws PDOException|RuntimeException
      */
-    private function prepareAndExecute(string $sql, array $params = [], string $types = ''): mysqli_stmt
+    private function prepareAndExecute(string $sql, array $params = []): PDOStatement
     {
         $this->lastError = null;
         $stmt = $this->connection->prepare($sql);
 
-        if (!$stmt instanceof mysqli_stmt) {
-            throw new RuntimeException('No se pudo preparar la consulta SQL: ' . $this->connection->error);
+        if (!$stmt instanceof PDOStatement) {
+            throw new RuntimeException('No se pudo preparar la consulta SQL.');
         }
 
         try {
-            if ($params !== []) {
-                $values     = array_map(static fn (mixed $v): mixed => is_bool($v) ? (int) $v : $v, array_values($params));
-                $paramTypes = $types !== '' ? $types : $this->inferParamTypes($values);
-
-                if (strlen($paramTypes) !== count($values)) {
-                    throw new InvalidArgumentException(
-                        'La cantidad de tipos no coincide con la cantidad de parámetros enviados.'
-                    );
-                }
-
-                $stmt->bind_param($paramTypes, ...$values);
-            }
+            $this->bindValues($stmt, $params);
 
             if (!$stmt->execute()) {
-                $error = $stmt->error ?: $this->connection->error;
-                throw new RuntimeException('Error al ejecutar la consulta preparada: ' . $error);
+                $errorInfo = $stmt->errorInfo();
+                throw new RuntimeException('Error al ejecutar la consulta preparada: ' . ($errorInfo[2] ?? 'Error desconocido'));
             }
 
             return $stmt;
         } catch (Throwable $e) {
             $this->closeStatement($stmt);
             throw $e;
+        }
+    }
+
+    /**
+     * Enlaza parámetros posicionales o nombrados preservando tipos nativos en PDO.
+     *
+     * @param array<int|string, mixed> $params
+     */
+    private function bindValues(PDOStatement $stmt, array $params): void
+    {
+        if ($params === []) {
+            return;
+        }
+
+        $isList = array_is_list($params);
+
+        foreach ($params as $key => $value) {
+            $param = $isList ? ((int) $key + 1) : (str_starts_with((string) $key, ':') ? (string) $key : ':' . $key);
+            $type  = match (true) {
+                is_int($value)  => PDO::PARAM_INT,
+                is_bool($value) => PDO::PARAM_BOOL,
+                $value === null => PDO::PARAM_NULL,
+                default         => PDO::PARAM_STR,
+            };
+
+            $stmt->bindValue($param, $value, $type);
         }
     }
 
@@ -368,40 +384,18 @@ abstract class BaseModel
     }
 
     /**
-     * Infiere la cadena de tipos de mysqli::bind_param a partir de los valores.
-     *
-     * @param array<int, mixed> $values
+     * Cierra el cursor de la sentencia preparada evitando excepciones secundarias.
      */
-    private function inferParamTypes(array $values): string
+    private function closeStatement(?PDOStatement $stmt): void
     {
-        $types = '';
-
-        foreach ($values as $value) {
-            if (is_int($value) || is_bool($value)) {
-                $types .= 'i';
-            } elseif (is_float($value)) {
-                $types .= 'd';
-            } else {
-                $types .= 's';
-            }
-        }
-
-        return $types;
-    }
-
-    /**
-     * Cierra de forma segura una sentencia preparada evitando excepciones secundarias.
-     */
-    private function closeStatement(?mysqli_stmt $stmt): void
-    {
-        if (!$stmt instanceof mysqli_stmt) {
+        if (!$stmt instanceof PDOStatement) {
             return;
         }
 
         try {
-            $stmt->close();
+            $stmt->closeCursor();
         } catch (Throwable $e) {
-            // La sentencia ya fue cerrada o la conexión no permite cerrarla.
+            // El cursor ya fue cerrado o la conexión no permite cerrarlo.
         }
     }
 }
