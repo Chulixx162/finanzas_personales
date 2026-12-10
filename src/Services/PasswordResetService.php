@@ -9,7 +9,6 @@ use App\Core\Csrf;
 use App\Core\Session;
 use App\Models\PasswordResetModel;
 use App\Models\UserModel;
-use PHPMailer\PHPMailer\PHPMailer;
 use Throwable;
 
 /**
@@ -19,17 +18,20 @@ class PasswordResetService
 {
     private UserModel $users;
     private PasswordResetModel $resets;
+    private ?MailService $mailService;
     /** @var callable|null */
     private $mailer;
 
     public function __construct(
         ?UserModel $users = null,
         ?PasswordResetModel $resets = null,
-        ?callable $mailer = null
+        ?callable $mailer = null,
+        ?MailService $mailService = null
     ) {
-        $this->users  = $users ?? new UserModel();
-        $this->resets = $resets ?? new PasswordResetModel();
-        $this->mailer = $mailer;
+        $this->users       = $users ?? new UserModel();
+        $this->resets      = $resets ?? new PasswordResetModel();
+        $this->mailer      = $mailer;
+        $this->mailService = $mailService;
     }
 
     /**
@@ -145,49 +147,8 @@ class PasswordResetService
             return;
         }
 
-        $mailHost = (string) $this->env('MAIL_HOST', 'smtp.gmail.com');
-        $mailPort = (int) $this->env('MAIL_PORT', 587);
-        $mailUser = (string) $this->env('MAIL_USERNAME', '');
-        $mailPass = (string) $this->env('MAIL_PASSWORD', '');
-        $from     = (string) $this->env('MAIL_FROM_ADDRESS', $mailUser);
-        $fromName = (string) $this->env('MAIL_FROM_NAME', 'Finanzas Personales');
-
-        $ready = $mailUser !== ''
-            && $mailPass !== ''
-            && filter_var($from, FILTER_VALIDATE_EMAIL)
-            && class_exists(PHPMailer::class);
-
-        if (!$ready) {
-            error_log('Recuperación: MAIL_* vacío o PHPMailer sin instalar; no se envió correo.');
-            return;
-        }
-
-        $mail = new PHPMailer(true);
-        $mail->isSMTP();
-        $mail->Host       = $mailHost;
-        $mail->SMTPAuth   = true;
-        $mail->Username   = $mailUser;
-        $mail->Password   = $mailPass;
-        $mail->SMTPSecure = $mailPort === 465 ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = $mailPort;
-        $mail->Timeout    = 15;
-        $mail->CharSet    = 'UTF-8';
-
-        $mail->setFrom($from, $fromName);
-        $mail->addAddress($email, $name);
-
-        $safeUrl  = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
-        $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
-
-        $mail->isHTML(true);
-        $mail->Subject = 'Restablece tu contraseña - Finanzas Personales';
-        $mail->Body    = '<p>Hola <strong>' . $safeName . '</strong>,</p>'
-            . '<p>Recibimos una solicitud para restablecer tu contraseña en Finanzas Personales.</p>'
-            . '<p><a href="' . $safeUrl . '" target="_blank">Crear nueva contraseña</a></p>'
-            . '<p>Este enlace es válido por 60 minutos y solo puede usarse una vez.</p>';
-        $mail->AltBody = "Hola {$safeName},\n\nAbre este enlace para restablecer tu contraseña (válido 60 minutos):\n{$url}\n";
-
-        $mail->send();
+        $mailService = $this->mailService ??= new MailService();
+        $mailService->sendPasswordResetEmail($email, $name, $url);
     }
 
     private function env(string $key, mixed $default = null): mixed

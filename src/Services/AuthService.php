@@ -9,7 +9,6 @@ use App\Core\Auth;
 use App\Core\Session;
 use App\Entities\User;
 use App\Models\UserModel;
-use PHPMailer\PHPMailer\PHPMailer;
 use Throwable;
 
 /**
@@ -21,13 +20,18 @@ class AuthService
     public const REMEMBER_DAYS   = 30;
 
     private UserModel $users;
+    private ?MailService $mailService;
     /** @var callable|null */
     private $mailer;
 
-    public function __construct(?UserModel $users = null, ?callable $mailer = null)
-    {
-        $this->users  = $users ?? new UserModel();
-        $this->mailer = $mailer;
+    public function __construct(
+        ?UserModel $users = null,
+        ?callable $mailer = null,
+        ?MailService $mailService = null
+    ) {
+        $this->users       = $users ?? new UserModel();
+        $this->mailer      = $mailer;
+        $this->mailService = $mailService;
     }
 
     /**
@@ -271,44 +275,9 @@ class AuthService
             return;
         }
 
-        $mailUser = (string) (function_exists('app_env') ? app_env('MAIL_USERNAME', '') : (App::env('MAIL_USERNAME') ?? ''));
-        $mailPass = (string) (function_exists('app_env') ? app_env('MAIL_PASSWORD', '') : (App::env('MAIL_PASSWORD') ?? ''));
-        $from     = (string) (function_exists('app_env') ? app_env('MAIL_FROM_ADDRESS', $mailUser) : (App::env('MAIL_FROM_ADDRESS') ?? $mailUser));
-
-        if ($mailUser === '' || $mailPass === '' || !filter_var($from, FILTER_VALIDATE_EMAIL) || !class_exists(PHPMailer::class)) {
-            return;
-        }
-
-        $mailHost = (string) (function_exists('app_env') ? app_env('MAIL_HOST', 'smtp.gmail.com') : (App::env('MAIL_HOST') ?? 'smtp.gmail.com'));
-        $mailPort = (int) (function_exists('app_env') ? app_env('MAIL_PORT', 587) : (App::env('MAIL_PORT') ?? 587));
-        $fromName = (string) (function_exists('app_env') ? app_env('MAIL_FROM_NAME', 'Finanzas Personales') : (App::env('MAIL_FROM_NAME') ?? 'Finanzas Personales'));
-        $loginUrl = function_exists('app_url_absoluta') ? app_url_absoluta('views/auth/login.php') : '';
-
         try {
-            $mail = new PHPMailer(true);
-            $mail->isSMTP();
-            $mail->Host       = $mailHost;
-            $mail->SMTPAuth   = true;
-            $mail->Username   = $mailUser;
-            $mail->Password   = $mailPass;
-            $mail->SMTPSecure = $mailPort === 465 ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
-            $mail->Port       = $mailPort;
-            $mail->CharSet    = 'UTF-8';
-
-            $mail->setFrom($from, $fromName);
-            $mail->addAddress($email, $name);
-            $mail->isHTML(true);
-            $mail->Subject = 'Bienvenido a Finanzas Personales';
-
-            $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
-            $safeMail = htmlspecialchars($email, ENT_QUOTES, 'UTF-8');
-            $safeUrl  = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
-
-            $mail->Body = '<p>Hola <strong>' . $safeName . '</strong>, tu cuenta (' . $safeMail . ') fue creada exitosamente en Finanzas Personales.</p>'
-                . ($safeUrl !== '' ? '<p><a href="' . $safeUrl . '">Iniciar sesión ahora</a></p>' : '');
-
-            $mail->AltBody = "Hola {$name},\n\nGracias por registrarte en Finanzas Personales ({$email}).\n";
-            $mail->send();
+            $mailService = $this->mailService ??= new MailService();
+            $mailService->sendWelcomeEmail($email, $name);
         } catch (Throwable $e) {
             error_log('Error al enviar correo de bienvenida: ' . $e->getMessage());
         }
