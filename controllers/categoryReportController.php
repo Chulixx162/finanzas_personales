@@ -56,4 +56,22 @@ if ($accion === 'export_pdf') {
     $reportController->exportMovementsPdf($filtrosPdf, $idUsuario);
 }
 
-extract($datosReporte, EXTR_SKIP);
+$periodos      = $datosReporte['periodos'];
+$periodo       = $datosReporte['periodo'];
+$desdeEntrada  = $datosReporte['desdeEntrada'];
+$hastaEntrada  = $datosReporte['hastaEntrada'];
+$desde         = $datosReporte['desde'];
+$hasta         = $datosReporte['hasta'];
+$errorPeriodo  = $datosReporte['errorPeriodo'];
+$reporte       = $datosReporte['reporte'];
+$totalIngresos = $datosReporte['totalIngresos'];
+$totalGastos   = $datosReporte['totalGastos'];
+$presupuesto   = $datosReporte['presupuesto'];
+$saldo         = $datosReporte['saldo'];
+$totalMovs     = $datosReporte['totalMovs'];
+$segmentos     = $datosReporte['segmentos'];
+$maxBarra      = $datosReporte['maxBarra'];
+$verificacion  = $datosReporte['verificacion'];
+$errorReporte  = $datosReporte['errorReporte'];
+$directo       = $datosReporte['directo'];
+$paleta        = $datosReporte['paleta'];
