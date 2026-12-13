@@ -12,7 +12,10 @@ abstract class Controller
     /**
      * Renderiza una vista ubicada dentro de views/ pasándole variables y helpers comunes.
      *
-     * @param array<string, mixed> $data
+     * @param string $view Ruta relativa de la vista dentro de `views/` (sin extensión requerida).
+     * @param array<string, mixed> $data Variables asociativas inyectadas en el ámbito de la vista.
+     * @return void
+     * @throws \RuntimeException Si el archivo de vista solicitado no existe.
      */
     protected function render(string $view, array $data = []): void
     {
@@ -39,7 +42,10 @@ abstract class Controller
     /**
      * Renderiza una vista y devuelve su HTML como cadena.
      *
-     * @param array<string, mixed> $data
+     * @param string $view Ruta relativa de la vista dentro de `views/`.
+     * @param array<string, mixed> $data Variables asociativas inyectadas en el ámbito de la vista.
+     * @return string Contenido HTML renderizado.
+     * @throws \Throwable Si falla el renderizado de la vista.
      */
     protected function renderToString(string $view, array $data = []): string
     {
@@ -55,9 +61,12 @@ abstract class Controller
     }
 
     /**
-     * Redirige a una ruta interna de la aplicación.
+     * Redirige a una ruta interna de la aplicación y finaliza la ejecución.
      *
-     * @param array<string, scalar> $query
+     * @param string $path Ruta interna de destino.
+     * @param array<string, scalar> $query Parámetros opcionales de cadena de consulta.
+     * @param int $statusCode Código de estado HTTP de redirección.
+     * @return void
      */
     protected function redirect(string $path, array $query = [], int $statusCode = 302): void
     {
@@ -79,6 +88,10 @@ abstract class Controller
 
     /**
      * Envía una respuesta JSON con el código HTTP indicado.
+     *
+     * @param mixed $payload Datos a serializar en formato JSON.
+     * @param int $statusCode Código de estado HTTP de la respuesta.
+     * @return void
      */
     protected function json(mixed $payload, int $statusCode = 200): void
     {
@@ -92,6 +105,8 @@ abstract class Controller
 
     /**
      * Exige que exista un usuario autenticado en sesión y devuelve su ID.
+     *
+     * @return int Identificador del usuario autenticado.
      */
     protected function requireAuth(): int
     {
@@ -100,6 +115,9 @@ abstract class Controller
 
     /**
      * Valida el token CSRF recibido (o el enviado por POST['csrf_token']).
+     *
+     * @param string|null $token Token CSRF explícito o null para leerlo desde `$_POST['csrf_token']`.
+     * @return bool True si el token es válido, false en caso contrario.
      */
     protected function verifyCsrf(?string $token = null): bool
     {
@@ -110,6 +128,8 @@ abstract class Controller
 
     /**
      * Indica si la petición actual usa el método POST.
+     *
+     * @return bool True si el método HTTP de la solicitud es POST.
      */
     protected function isPost(): bool
     {
@@ -118,6 +138,10 @@ abstract class Controller
 
     /**
      * Obtiene un parámetro de entrada desde POST o GET.
+     *
+     * @param string $key Nombre del parámetro buscado.
+     * @param mixed $default Valor por defecto si el parámetro no existe.
+     * @return mixed Valor recibido en POST/GET o el valor por defecto.
      */
     protected function input(string $key, mixed $default = null): mixed
     {

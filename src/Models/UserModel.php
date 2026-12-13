@@ -14,8 +14,20 @@ use Throwable;
  */
 class UserModel
 {
+    /**
+     * Conexión PDO inyectada o resuelta bajo demanda.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection;
 
+    /**
+     * Inicializa el modelo con una conexión PDO opcional.
+     *
+     * No realiza consultas SQL ni invoca procedimientos almacenados.
+     *
+     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
+     */
     public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
@@ -24,7 +36,11 @@ class UserModel
     /**
      * Obtiene datos públicos del usuario por su ID (sin contraseña).
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_usuario_por_id`.
+     *
+     * @param int $id Identificador del usuario.
+     * @return array<string, mixed>|null Datos públicos del usuario o null si no existe.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function findById(int $id): ?array
     {
@@ -32,9 +48,13 @@ class UserModel
     }
 
     /**
-     * Obtiene usuario con su contraseña cifrada por correo para inicio de sesión.
+     * Obtiene el usuario con su contraseña cifrada por correo para inicio de sesión.
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_usuario_por_email`.
+     *
+     * @param string $email Correo electrónico del usuario.
+     * @return array<string, mixed>|null Fila del usuario incluyendo hash de contraseña o null si no existe.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function findByEmail(string $email): ?array
     {
@@ -44,7 +64,11 @@ class UserModel
     /**
      * Obtiene ID y contraseña cifrada del usuario para validar credenciales.
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_credenciales_usuario`.
+     *
+     * @param int $id Identificador del usuario.
+     * @return array<string, mixed>|null Fila con ID y hash de contraseña o null si no existe.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function findCredentialsById(int $id): ?array
     {
@@ -52,7 +76,14 @@ class UserModel
     }
 
     /**
-     * Indica si el correo ya pertenece a otro usuario distinto de $excludedId.
+     * Indica si el correo ya pertenece a otro usuario distinto de `$excludedId`.
+     *
+     * Invoca el procedimiento almacenado `sp_correo_en_uso`.
+     *
+     * @param string $email Correo electrónico a verificar.
+     * @param int $excludedId Identificador del usuario a excluir en la verificación.
+     * @return bool True si el correo está en uso o falla la verificación; false si está disponible.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function isEmailInUse(string $email, int $excludedId): bool
     {
@@ -67,6 +98,14 @@ class UserModel
 
     /**
      * Registra un usuario nuevo cifrando su contraseña con BCrypt.
+     *
+     * Invoca el procedimiento almacenado `sp_registrar_usuario`.
+     *
+     * @param string $name Nombre completo del usuario.
+     * @param string $email Correo electrónico único del usuario.
+     * @param string $plainPassword Contraseña en texto plano a cifrar con BCrypt.
+     * @return bool True si el registro se completó con éxito, false en caso de error.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function create(string $name, string $email, string $plainPassword): bool
     {
@@ -90,7 +129,16 @@ class UserModel
     }
 
     /**
-     * Actualiza nombre, correo y opcionalmente contraseña.
+     * Actualiza nombre, correo y opcionalmente la contraseña del usuario.
+     *
+     * Invoca el procedimiento almacenado `sp_actualizar_usuario`.
+     *
+     * @param int $id Identificador del usuario a actualizar.
+     * @param string $name Nuevo nombre completo del usuario.
+     * @param string $email Nuevo correo electrónico del usuario.
+     * @param string $newPassword Nueva contraseña en texto plano (cadena vacía para conservar la actual).
+     * @return bool True si la actualización fue exitosa, false en caso de error.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function update(int $id, string $name, string $email, string $newPassword = ''): bool
     {
@@ -117,7 +165,13 @@ class UserModel
     }
 
     /**
-     * Elimina al usuario y todos sus datos.
+     * Elimina al usuario y todos sus datos asociados.
+     *
+     * Invoca el procedimiento almacenado `sp_eliminar_usuario`.
+     *
+     * @param int $id Identificador del usuario a eliminar.
+     * @return bool True si se eliminó exactamente un registro de usuario, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function delete(int $id): bool
     {
@@ -127,8 +181,16 @@ class UserModel
     }
 
     /**
-     * @param array<int, mixed> $params
-     * @return array<string, mixed>|null
+     * Ejecuta una sentencia `CALL sp_...` que devuelve una única fila y libera los cursores pendientes.
+     *
+     * Invoca el procedimiento almacenado especificado en `$sql` (`sp_obtener_usuario_por_id`,
+     * `sp_obtener_usuario_por_email`, `sp_obtener_credenciales_usuario`, `sp_correo_en_uso` o `sp_eliminar_usuario`).
+     *
+     * @param string $sql Sentencia SQL `CALL` con marcadores posicionales.
+     * @param array<int, mixed> $params Parámetros posicionales a enlazar en la llamada.
+     * @param string $context Descripción de la operación para registro de errores en `error_log`.
+     * @return array<string, mixed>|null Primera fila obtenida o null si no existe o ocurre un error.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     private function callSingleRow(string $sql, array $params, string $context): ?array
     {
@@ -152,6 +214,14 @@ class UserModel
         }
     }
 
+    /**
+     * Consume conjuntos de resultados adicionales tras ejecutar un procedimiento almacenado y cierra el cursor.
+     *
+     * No ejecuta consultas SQL nuevas; únicamente libera los cursores de $stmt.
+     *
+     * @param PDOStatement $stmt Sentencia PDO ejecutada.
+     * @return void
+     */
     private function clearPendingResults(PDOStatement $stmt): void
     {
         try {
@@ -164,6 +234,14 @@ class UserModel
         }
     }
 
+    /**
+     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
+     *
+     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
+     *
+     * @return PDO Instancia activa de conexión PDO.
+     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
+     */
     private function resolveConnection(): PDO
     {
         if ($this->connection instanceof PDO) {
@@ -197,6 +275,15 @@ class UserModel
         }
     }
 
+    /**
+     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
+     * @return mixed Valor resuelto de la variable o $default.
+     */
     private static function readEnv(string $key, mixed $default = null): mixed
     {
         if (function_exists('app_env')) {

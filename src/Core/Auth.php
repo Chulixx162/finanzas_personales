@@ -11,6 +11,11 @@ class Auth
 {
     /**
      * Inicia la sesión autenticada del usuario y regenera el ID de sesión.
+     *
+     * @param int $userId Identificador único del usuario autenticado.
+     * @param string $name Nombre visible del usuario.
+     * @param string $email Correo electrónico del usuario.
+     * @return void
      */
     public static function login(int $userId, string $name, string $email): void
     {
@@ -26,6 +31,8 @@ class Auth
 
     /**
      * Cierra la sesión del usuario actual.
+     *
+     * @return void
      */
     public static function logout(): void
     {
@@ -34,6 +41,8 @@ class Auth
 
     /**
      * Verifica si existe un usuario autenticado con ID válido en sesión.
+     *
+     * @return bool True si hay una sesión de usuario válida activa, false en caso contrario.
      */
     public static function check(): bool
     {
@@ -50,6 +59,8 @@ class Auth
 
     /**
      * Devuelve el ID del usuario autenticado o null si no hay sesión.
+     *
+     * @return int|null ID del usuario autenticado o null si no existe sesión válida.
      */
     public static function id(): ?int
     {
@@ -63,7 +74,7 @@ class Auth
     /**
      * Devuelve los datos básicos del usuario autenticado en sesión.
      *
-     * @return array{id: int, nombre: string, email: string}|null
+     * @return array{id: int, nombre: string, email: string}|null Datos del usuario o null si no hay sesión.
      */
     public static function user(): ?array
     {
@@ -82,6 +93,8 @@ class Auth
 
     /**
      * Lee y limpia la bandera de expiración por inactividad.
+     *
+     * @return bool True si la sesión anterior expiró por inactividad, false en caso contrario.
      */
     public static function consumeExpiredFlag(): bool
     {
@@ -92,7 +105,11 @@ class Auth
     }
 
     /**
-     * Exige un usuario autenticado; si no existe, ejecuta el callback o redirige.
+     * Exige un usuario autenticado; si no existe, ejecuta el callback o redirige al login.
+     *
+     * @param callable|null $onUnauthenticated Callback opcional invocado cuando no hay sesión; recibe bool `$expired`.
+     * @return int Identificador del usuario autenticado.
+     * @throws \RuntimeException Si el usuario no está autenticado y se proporcionó `$onUnauthenticated`.
      */
     public static function requireAuth(?callable $onUnauthenticated = null): int
     {

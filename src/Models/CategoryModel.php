@@ -14,8 +14,20 @@ use Throwable;
  */
 class CategoryModel
 {
+    /**
+     * Conexión PDO inyectada o resuelta bajo demanda.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection;
 
+    /**
+     * Inicializa el modelo con una conexión PDO opcional.
+     *
+     * No realiza consultas SQL ni invoca procedimientos almacenados.
+     *
+     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
+     */
     public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
@@ -24,7 +36,11 @@ class CategoryModel
     /**
      * Lista todas las categorías del usuario ordenadas de la más reciente a la más antigua.
      *
-     * @return array<int, array{id: int, nombre: string, descripcion: string}>
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, array{id: int, nombre: string, descripcion: string}> Listado de categorías del usuario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function findAllByUser(int $userId): array
     {
@@ -51,7 +67,12 @@ class CategoryModel
     /**
      * Obtiene una categoría específica verificando que pertenezca al usuario.
      *
-     * @return array{id: int, nombre: string, descripcion: string}|null
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param int $categoryId Identificador de la categoría a buscar.
+     * @return array{id: int, nombre: string, descripcion: string}|null Datos de la categoría o null si no existe.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function findById(int $userId, int $categoryId): ?array
     {
@@ -81,6 +102,14 @@ class CategoryModel
 
     /**
      * Crea una nueva categoría para el usuario.
+     *
+     * Inserta un registro en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param string $name Nombre de la categoría.
+     * @param string $description Descripción de la categoría.
+     * @return bool True si la inserción fue exitosa, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function create(int $userId, string $name, string $description): bool
     {
@@ -101,6 +130,15 @@ class CategoryModel
 
     /**
      * Actualiza el nombre y descripción de una categoría perteneciente al usuario.
+     *
+     * Modifica la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a actualizar.
+     * @param string $name Nuevo nombre de la categoría.
+     * @param string $description Nueva descripción de la categoría.
+     * @return bool True si la actualización fue exitosa, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function update(int $userId, int $categoryId, string $name, string $description): bool
     {
@@ -121,6 +159,13 @@ class CategoryModel
 
     /**
      * Elimina una categoría perteneciente al usuario.
+     *
+     * Elimina registros en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a eliminar.
+     * @return bool True si la eliminación fue exitosa, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function delete(int $userId, int $categoryId): bool
     {
@@ -140,7 +185,15 @@ class CategoryModel
     }
 
     /**
-     * Indica si el usuario ya tiene otra categoría con ese nombre.
+     * Indica si el usuario ya tiene otra categoría con el mismo nombre.
+     *
+     * Invoca el procedimiento almacenado `sp_categoria_nombre_existe`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $name Nombre de categoría a verificar.
+     * @param int $excludeId ID de categoría a excluir en la validación (útil al editar).
+     * @return bool True si ya existe otra categoría con ese nombre, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function nameExists(int $userId, string $name, int $excludeId = 0): bool
     {
@@ -167,7 +220,12 @@ class CategoryModel
     /**
      * Cuenta cuántos rubros y movimientos dependen de la categoría.
      *
-     * @return array{rubros: int, movimientos: int}
+     * Invoca el procedimiento almacenado `sp_contar_relaciones_categoria`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param int $categoryId Identificador de la categoría a evaluar.
+     * @return array{rubros: int, movimientos: int} Conteo de rubros y movimientos asociados.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function countRelations(int $userId, int $categoryId): array
     {
@@ -196,6 +254,14 @@ class CategoryModel
         return $relations;
     }
 
+    /**
+     * Consume conjuntos de resultados adicionales tras ejecutar un procedimiento almacenado y cierra el cursor.
+     *
+     * No ejecuta consultas SQL nuevas; únicamente libera los cursores de $stmt.
+     *
+     * @param PDOStatement $stmt Sentencia PDO ejecutada.
+     * @return void
+     */
     private function clearPendingResults(PDOStatement $stmt): void
     {
         try {
@@ -208,6 +274,14 @@ class CategoryModel
         }
     }
 
+    /**
+     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
+     *
+     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
+     *
+     * @return PDO Instancia activa de conexión PDO.
+     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
+     */
     private function resolveConnection(): PDO
     {
         if ($this->connection instanceof PDO) {
@@ -241,6 +315,15 @@ class CategoryModel
         }
     }
 
+    /**
+     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
+     * @return mixed Valor resuelto de la variable o $default.
+     */
     private static function readEnv(string $key, mixed $default = null): mixed
     {
         if (function_exists('app_env')) {

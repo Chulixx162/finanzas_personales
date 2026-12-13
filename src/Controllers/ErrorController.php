@@ -8,6 +8,8 @@ use App\Core\Controller;
 
 /**
  * Controlador POO de páginas de error HTTP (HTML amigable o JSON para AJAX/fetch).
+ *
+ * Atiende el adaptador `controllers/errorController.php` y es invocado por el manejador global de errores.
  */
 class ErrorController extends Controller
 {
@@ -27,6 +29,11 @@ class ErrorController extends Controller
 
     /**
      * Determina si el cliente espera una respuesta JSON en lugar de HTML.
+     *
+     * Validaciones: evalúa la cabecera `HTTP_X_REQUESTED_WITH` (`xmlhttprequest`),
+     * las cabeceras de respuesta ya emitidas (`content-type: application/json`) y la cabecera `HTTP_ACCEPT`.
+     *
+     * @return bool `true` si la petición corresponde a AJAX/JSON; `false` si debe responderse HTML.
      */
     public function expectsJson(): bool
     {
@@ -47,6 +54,19 @@ class ErrorController extends Controller
 
     /**
      * Limpia los búferes de salida y responde la vista amigable o JSON según la petición.
+     *
+     * Ruta/Acción: respuesta ante errores HTTP (400, 403, 404, 405, 500, 503).
+     * Validaciones: normaliza `$code` contra {@see HTTP_ERRORS} (fallback a 500) y expone `$detail`
+     * únicamente cuando `app_debug()` está habilitado.
+     * Responsabilidades: descarta salida previa en búferes, envía cabeceras anti-caché y `nosniff`,
+     * responde JSON si {@see expectsJson()} es verdadero o renderiza `errors/error` en HTML.
+     *
+     * @param int     $code      Código de estado HTTP del error.
+     * @param string  $reference Código de referencia del incidente registrado en bitácora (opcional).
+     * @param ?string $detail    Detalle técnico del error (solo visible en modo depuración).
+     * @return void
+     *
+     * @throws \RuntimeException Si la vista `errors/error` no existe al renderizar en HTML.
      */
     public function show(int $code = 500, string $reference = '', ?string $detail = null): void
     {
@@ -105,7 +125,15 @@ class ErrorController extends Controller
     }
 
     /**
-     * Atiende la apertura directa del controlador mediante ?code=404.
+     * Atiende la apertura directa del controlador mediante `?code=404`.
+     *
+     * Ruta/Acción: `GET controllers/errorController.php?code={codigo}`.
+     * Validaciones: filtra `$_GET['code']` como entero con `FILTER_VALIDATE_INT` y valida su presencia
+     * en {@see HTTP_ERRORS}, utilizando `404` como valor por defecto ante códigos inválidos o no soportados.
+     *
+     * @return void
+     *
+     * @throws \RuntimeException Si la vista `errors/error` no existe al delegar en {@see show()}.
      */
     public function showFromRequest(): void
     {

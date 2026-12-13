@@ -10,30 +10,62 @@ namespace App\Core;
 class Router
 {
     /**
+     * Mapa de rutas registradas agrupadas por método HTTP.
+     *
      * @var array<string, array<int, array{pattern: string, regex: string, handler: callable|array{0: class-string, 1: string}}>>
      */
     private array $routes = [];
 
     /**
+     * Manejador personalizado para respuestas 404 cuando ninguna ruta coincide.
+     *
      * @var callable|array{0: class-string, 1: string}|null
      */
     private $notFoundHandler = null;
 
+    /**
+     * Registra una ruta para peticiones HTTP GET.
+     *
+     * @param string $path Patrón de la ruta.
+     * @param callable|array{0: class-string, 1: string} $handler Función o par `[Controlador, método]`.
+     * @return self Instancia actual del enrutador.
+     */
     public function get(string $path, callable|array $handler): self
     {
         return $this->add('GET', $path, $handler);
     }
 
+    /**
+     * Registra una ruta para peticiones HTTP POST.
+     *
+     * @param string $path Patrón de la ruta.
+     * @param callable|array{0: class-string, 1: string} $handler Función o par `[Controlador, método]`.
+     * @return self Instancia actual del enrutador.
+     */
     public function post(string $path, callable|array $handler): self
     {
         return $this->add('POST', $path, $handler);
     }
 
+    /**
+     * Registra una ruta para peticiones HTTP PUT.
+     *
+     * @param string $path Patrón de la ruta.
+     * @param callable|array{0: class-string, 1: string} $handler Función o par `[Controlador, método]`.
+     * @return self Instancia actual del enrutador.
+     */
     public function put(string $path, callable|array $handler): self
     {
         return $this->add('PUT', $path, $handler);
     }
 
+    /**
+     * Registra una ruta para peticiones HTTP DELETE.
+     *
+     * @param string $path Patrón de la ruta.
+     * @param callable|array{0: class-string, 1: string} $handler Función o par `[Controlador, método]`.
+     * @return self Instancia actual del enrutador.
+     */
     public function delete(string $path, callable|array $handler): self
     {
         return $this->add('DELETE', $path, $handler);
@@ -42,7 +74,10 @@ class Router
     /**
      * Registra una ruta para un método HTTP específico.
      *
-     * @param callable|array{0: class-string, 1: string} $handler
+     * @param string $method Método HTTP (GET, POST, PUT, DELETE, etc.).
+     * @param string $path Patrón de la ruta con parámetros opcionales `{nombre}`.
+     * @param callable|array{0: class-string, 1: string} $handler Manejador de la ruta.
+     * @return self Instancia actual del enrutador.
      */
     public function add(string $method, string $path, callable|array $handler): self
     {
@@ -64,7 +99,8 @@ class Router
     /**
      * Define un manejador personalizado para rutas no encontradas (404).
      *
-     * @param callable|array{0: class-string, 1: string} $handler
+     * @param callable|array{0: class-string, 1: string} $handler Manejador para errores 404.
+     * @return self Instancia actual del enrutador.
      */
     public function setNotFound(callable|array $handler): self
     {
@@ -74,7 +110,13 @@ class Router
     }
 
     /**
-     * Despacha la petición actual (o una ruta/método explícitos en pruebas).
+     * Despacha la petición actual (o una ruta y método explícitos en pruebas).
+     *
+     * @param string|null $method Método HTTP explícito o null para usar `$_SERVER['REQUEST_METHOD']`.
+     * @param string|null $uri URI explícita o null para usar `$_SERVER['REQUEST_URI']`.
+     * @param string $basePath Prefijo base a recortar de la URI.
+     * @return mixed Resultado devuelto por el manejador invocado o null si no hay coincidencia ni 404.
+     * @throws \RuntimeException Si la clase controladora o el método de acción no existen.
      */
     public function dispatch(?string $method = null, ?string $uri = null, string $basePath = ''): mixed
     {
@@ -108,7 +150,7 @@ class Router
     /**
      * Devuelve las rutas registradas agrupadas por método HTTP.
      *
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, string>> Mapa método HTTP => lista de patrones de ruta.
      */
     public function routes(): array
     {
@@ -125,8 +167,12 @@ class Router
     }
 
     /**
-     * @param callable|array{0: class-string, 1: string} $handler
-     * @param array<int, string> $params
+     * Invoca un manejador de ruta (callable o pareja controlador/acción) con sus parámetros.
+     *
+     * @param callable|array{0: class-string, 1: string} $handler Manejador a ejecutar.
+     * @param array<int, string> $params Parámetros capturados de la URI.
+     * @return mixed Valor retornado por el manejador.
+     * @throws \RuntimeException Si no existe la clase controladora o el método indicado.
      */
     private function invokeHandler(callable|array $handler, array $params): mixed
     {
@@ -149,6 +195,13 @@ class Router
         return $handler(...$params);
     }
 
+    /**
+     * Extrae y normaliza la ruta de una URI eliminando la cadena de consulta y el prefijo base.
+     *
+     * @param string $rawUri URI completa o relativa de la solicitud.
+     * @param string $basePath Prefijo base de la aplicación.
+     * @return string Ruta normalizada iniciada por `/`.
+     */
     private function extractPath(string $rawUri, string $basePath): string
     {
         $path = (string) parse_url($rawUri, PHP_URL_PATH);
@@ -163,6 +216,12 @@ class Router
         return $this->normalizePath($path);
     }
 
+    /**
+     * Normaliza una ruta asegurando una barra inicial y sin barras finales sobrantes.
+     *
+     * @param string $path Ruta sin normalizar.
+     * @return string Ruta normalizada.
+     */
     private function normalizePath(string $path): string
     {
         $trimmed = '/' . trim($path, '/');

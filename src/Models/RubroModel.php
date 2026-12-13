@@ -12,17 +12,33 @@ use PDOException;
  */
 class RubroModel
 {
+    /**
+     * Conexión PDO inyectada o resuelta bajo demanda.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection;
 
+    /**
+     * Inicializa el modelo con una conexión PDO opcional.
+     *
+     * No realiza consultas SQL ni invoca procedimientos almacenados.
+     *
+     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
+     */
     public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
     }
 
     /**
-     * Lista todos los rubros del usuario con su categoría y totales de ingresos/gastos.
+     * Lista todos los rubros del usuario con su categoría y totales acumulados de ingresos y gastos.
      *
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `rubros`, `categorias` y `movimientos`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, array<string, mixed>> Lista de rubros con categoría y sumatorias de movimientos.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function findAllByUser(int $userId): array
     {
@@ -67,9 +83,14 @@ class RubroModel
     }
 
     /**
-     * Obtiene un rubro por su ID verificando pertenencia al usuario.
+     * Obtiene un rubro por su ID verificando que pertenezca al usuario.
      *
-     * @return array<string, mixed>|null
+     * Consulta las tablas `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param int $rubroId Identificador del rubro buscado.
+     * @return array<string, mixed>|null Datos del rubro o null si no existe o no pertenece al usuario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function findById(int $userId, int $rubroId): ?array
     {
@@ -95,9 +116,13 @@ class RubroModel
     }
 
     /**
-     * Obtiene las categorías del usuario para poblar selectores.
+     * Obtiene las categorías del usuario para poblar selectores de formularios.
      *
-     * @return array<int, array{id_categoria: int|string, nombre: string}>
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, array{id_categoria: int|string, nombre: string}> Lista de categorías ordenadas alfabéticamente.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getCategoriesForSelect(int $userId): array
     {
@@ -119,6 +144,17 @@ class RubroModel
 
     /**
      * Crea un nuevo rubro validando que la categoría pertenezca al usuario.
+     *
+     * Inserta en la tabla `rubros` tomando el identificador validado desde la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría asociada.
+     * @param string $name Nombre del rubro.
+     * @param float $projectedAmount Monto proyectado asignado al rubro.
+     * @param string $startDate Fecha de inicio de vigencia (`YYYY-MM-DD`).
+     * @param string $endDate Fecha de fin de vigencia (`YYYY-MM-DD`).
+     * @return bool True si se insertó exactamente una fila, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function create(
         int $userId,
@@ -151,6 +187,18 @@ class RubroModel
 
     /**
      * Actualiza un rubro existente perteneciente al usuario.
+     *
+     * Consulta las tablas `rubros` y `categorias` (también vía `findById()`) y actualiza la tabla `rubros`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a actualizar.
+     * @param int $categoryId Identificador de la nueva categoría (debe pertenecer al usuario).
+     * @param string $name Nuevo nombre del rubro.
+     * @param float $projectedAmount Nuevo monto proyectado.
+     * @param string $startDate Nueva fecha de inicio (`YYYY-MM-DD`).
+     * @param string $endDate Nueva fecha de fin (`YYYY-MM-DD`).
+     * @return bool True si la actualización fue exitosa, false si no existe o no pertenece al usuario.
+     * @throws PDOException|\RuntimeException Si falla la conexión o la verificación previa de la categoría.
      */
     public function update(
         int $userId,
@@ -199,7 +247,12 @@ class RubroModel
     /**
      * Elimina un rubro verificando previamente que no tenga movimientos asociados.
      *
-     * @return array{success: bool, message?: string}
+     * Consulta las tablas `rubros`, `categorias` (vía `findById()`) y `movimientos`, y elimina en la tabla `rubros`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a eliminar.
+     * @return array{success: bool, message?: string} Resultado de la operación y mensaje explicativo en caso de fallo.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function delete(int $userId, int $rubroId): array
     {
@@ -240,7 +293,12 @@ class RubroModel
     /**
      * Obtiene el presupuesto mensual del usuario y la lista cruda de sus rubros activos (excluyendo uno opcional).
      *
-     * @return array{presupuesto: ?float, rawRubros: array<int, array<string, mixed>>}
+     * Consulta las tablas `usuarios`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param int $excludeRubroId ID de rubro a excluir de la consulta (útil al editar).
+     * @return array{presupuesto: ?float, rawRubros: array<int, array<string, mixed>>} Presupuesto mensual y rubros crudos.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getBudgetAndRubrosRaw(int $userId, int $excludeRubroId = 0): array
     {
@@ -279,6 +337,14 @@ class RubroModel
         ];
     }
 
+    /**
+     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
+     *
+     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
+     *
+     * @return PDO Instancia activa de conexión PDO.
+     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
+     */
     private function resolveConnection(): PDO
     {
         if ($this->connection instanceof PDO) {
@@ -312,6 +378,15 @@ class RubroModel
         }
     }
 
+    /**
+     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
+     * @return mixed Valor resuelto de la variable o $default.
+     */
     private static function readEnv(string $key, mixed $default = null): mixed
     {
         if (function_exists('app_env')) {

@@ -9,9 +9,17 @@ use DateTimeImmutable;
 
 /**
  * Lógica de negocio para reportes por categoría, verificación contable y exportación CSV/PDF.
+ *
+ * Resuelve rangos de fechas predefinidos o personalizados, calcula porcentajes y segmentos
+ * de gráficos en centavos exactos, concilia totales agrupados vs directos y genera archivos CSV.
  */
 class CategoryReportService
 {
+    /**
+     * Paleta de colores hexadecimales asignada cíclicamente a las categorías del reporte.
+     *
+     * @var array<int, string>
+     */
     public const PALETTE = [
         '#6D28D9',
         '#FBBF24',
@@ -25,8 +33,18 @@ class CategoryReportService
         '#64748B',
     ];
 
+    /**
+     * Modelo de consulta para reportes por categoría y exportaciones.
+     *
+     * @var CategoryReportModel
+     */
     private CategoryReportModel $model;
 
+    /**
+     * Inicializa el servicio de reportes por categoría.
+     *
+     * @param CategoryReportModel|null $model Modelo de reportes (por defecto instancia nueva).
+     */
     public function __construct(?CategoryReportModel $model = null)
     {
         $this->model = $model ?? new CategoryReportModel();
@@ -35,7 +53,7 @@ class CategoryReportService
     /**
      * Catálogo de periodos disponibles para filtrar el reporte.
      *
-     * @return array<string, string>
+     * @return array<string, string> Mapa de clave de periodo a etiqueta legible.
      */
     public function periods(): array
     {
@@ -51,6 +69,9 @@ class CategoryReportService
 
     /**
      * Valida si un texto representa una fecha real en formato Y-m-d.
+     *
+     * @param string $text Cadena de fecha a validar.
+     * @return bool True si coincide exactamente con una fecha calendario en formato Y-m-d.
      */
     public function isValidDate(string $text): bool
     {
@@ -62,7 +83,14 @@ class CategoryReportService
     /**
      * Convierte un periodo seleccionado en [desde, hasta, error].
      *
-     * @return array{0: string, 1: string, 2: ?string}
+     * Para el periodo 'personalizado' valida que ambas fechas estén presentes,
+     * tengan formato Y-m-d real y que la fecha inicial no supere a la fecha final.
+     *
+     * @param string                 $period    Clave de periodo seleccionada.
+     * @param string                 $fromInput Fecha inicial cruda cuando el periodo es 'personalizado'.
+     * @param string                 $toInput   Fecha final cruda cuando el periodo es 'personalizado'.
+     * @param DateTimeImmutable|null $today     Fecha de referencia opcional (útil en pruebas).
+     * @return array{0: string, 1: string, 2: ?string} Tupla [desde, hasta, mensajeError].
      */
     public function resolvePeriod(string $period, string $fromInput = '', string $toInput = '', ?DateTimeImmutable $today = null): array
     {
@@ -102,6 +130,9 @@ class CategoryReportService
 
     /**
      * Convierte pesos a centavos enteros para evitar imprecisiones de punto flotante.
+     *
+     * @param float $amount Monto monetario en pesos.
+     * @return int Equivalente entero expresado en centavos.
      */
     public function toCents(float $amount): int
     {
@@ -111,7 +142,16 @@ class CategoryReportService
     /**
      * Construye todos los datos, totales, segmentos gráficos y verificación contable del reporte.
      *
-     * @return array<string, mixed>
+     * Normaliza el periodo recibido contra el catálogo oficial, valida el rango de fechas,
+     * consulta las métricas por categoría y totales directos, calcula porcentajes en centavos
+     * y ejecuta la conciliación contable entre totales agrupados y directos.
+     *
+     * @param int                    $userId      Identificador del usuario autenticado.
+     * @param string                 $periodInput Clave de periodo solicitada (por defecto 'anio_actual').
+     * @param string                 $fromInput   Fecha inicial cuando el periodo es 'personalizado'.
+     * @param string                 $toInput     Fecha final cuando el periodo es 'personalizado'.
+     * @param DateTimeImmutable|null $today       Fecha de referencia opcional para cálculos relativos.
+     * @return array<string, mixed> Estructura completa de métricas, series y estado de conciliación.
      */
     public function buildReport(
         int $userId,
@@ -238,8 +278,11 @@ class CategoryReportService
     /**
      * Prepara los movimientos filtrados y el presupuesto vigente para exportación CSV o PDF.
      *
-     * @param array<string, mixed> $rawFilters
-     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float}
+     * Depura los filtros de rango ('desde', 'hasta') y 'tipo' asegurando valores de cadena.
+     *
+     * @param int                  $userId     Identificador del usuario autenticado.
+     * @param array<string, mixed> $rawFilters Filtros crudos recibidos desde la petición.
+     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float} Datos para exportación.
      */
     public function getExportData(int $userId, array $rawFilters = []): array
     {
@@ -258,7 +301,9 @@ class CategoryReportService
     /**
      * Genera el contenido CSV (UTF-8 con BOM y separador ;) de movimientos filtrados.
      *
-     * @param array<int, array<string, mixed>> $movements
+     * @param array<int, array<string, mixed>> $movements Listado de movimientos a exportar.
+     * @return string Contenido CSV codificado en UTF-8 con BOM.
+     * @throws \RuntimeException Si no se puede inicializar el flujo temporal php://temp en memoria.
      */
     public function generateMovementsCsv(array $movements): string
     {
@@ -293,7 +338,9 @@ class CategoryReportService
     /**
      * Genera el contenido CSV del resumen agrupado por categoría.
      *
-     * @param array<int, array<string, mixed>> $reportRows
+     * @param array<int, array<string, mixed>> $reportRows Filas consolidadas del reporte por categoría.
+     * @return string Contenido CSV codificado en UTF-8 con BOM y separador ';'.
+     * @throws \RuntimeException Si no se puede inicializar el flujo temporal php://temp en memoria.
      */
     public function generateCategoryReportCsv(array $reportRows): string
     {

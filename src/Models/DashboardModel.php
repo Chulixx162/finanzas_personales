@@ -14,6 +14,11 @@ use Throwable;
  */
 class DashboardModel
 {
+    /**
+     * Lista blanca de procedimientos almacenados permitidos para métricas del dashboard.
+     *
+     * @var array<int, string>
+     */
     private const ALLOWED_PROCEDURES = [
         'sp_dashboard_resumen',
         'sp_dashboard_balance_mensual',
@@ -21,17 +26,33 @@ class DashboardModel
         'sp_dashboard_presupuesto_categoria',
     ];
 
+    /**
+     * Conexión PDO inyectada o resuelta bajo demanda.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection;
 
+    /**
+     * Inicializa el modelo con una conexión PDO opcional.
+     *
+     * No realiza consultas SQL ni invoca procedimientos almacenados.
+     *
+     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
+     */
     public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
     }
 
     /**
-     * Obtiene datos básicos del usuario para validar sesión activa.
+     * Obtiene datos básicos del usuario para validar la sesión activa.
      *
-     * @return array{id_usuario: int, nombre: string, correo: string, presupuesto_mensual: float}|null
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array{id_usuario: int, nombre: string, correo: string, presupuesto_mensual: float}|null Datos básicos del usuario o null si no existe.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getUserById(int $userId): ?array
     {
@@ -62,9 +83,15 @@ class DashboardModel
     }
 
     /**
-     * Resumen de ingresos y gastos del usuario (la fecha final es exclusiva).
+     * Obtiene el resumen de ingresos y gastos del usuario en el rango indicado (fecha final exclusiva).
      *
-     * @return array{ingresos: float, gastos: float}
+     * Invoca el procedimiento almacenado `sp_dashboard_resumen`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $start Fecha/hora inicial inclusiva (`YYYY-MM-DD` o `YYYY-MM-DD HH:MM:SS`).
+     * @param string $end Fecha/hora final exclusiva.
+     * @return array{ingresos: float, gastos: float} Totales acumulados de ingresos y gastos.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMonthlySummary(int $userId, string $start, string $end): array
     {
@@ -82,6 +109,12 @@ class DashboardModel
 
     /**
      * Obtiene el presupuesto mensual vigente del usuario.
+     *
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return float Presupuesto mensual configurado (0.0 si no está definido o falla la consulta).
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getUserBudget(int $userId): float
     {
@@ -103,9 +136,15 @@ class DashboardModel
     }
 
     /**
-     * Movimientos recientes del usuario en el periodo indicado.
+     * Obtiene los movimientos recientes del usuario en el periodo indicado.
      *
-     * @return array<int, array{0: string, 1: string, 2: string, 3: string, 4: float}>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $start Fecha/hora inicial inclusiva.
+     * @param string $end Fecha/hora final exclusiva.
+     * @return array<int, array{0: string, 1: string, 2: string, 3: string, 4: float}> Lista indexada con fecha, descripción, categoría, tipo y monto.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getRecentMovements(int $userId, string $start, string $end): array
     {
@@ -154,9 +193,15 @@ class DashboardModel
     }
 
     /**
-     * Ingresos y gastos agrupados por año y mes.
+     * Obtiene los ingresos y gastos agrupados por año y mes para gráficos de balance.
      *
-     * @return array<int, array<string, mixed>>
+     * Invoca el procedimiento almacenado `sp_dashboard_balance_mensual`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $start Fecha/hora inicial del rango.
+     * @param string $end Fecha/hora final exclusiva del rango.
+     * @return array<int, array<string, mixed>> Filas mensuales devueltas por el procedimiento almacenado.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMonthlyBalance(int $userId, string $start, string $end): array
     {
@@ -164,9 +209,15 @@ class DashboardModel
     }
 
     /**
-     * Gastos del periodo agrupados por categoría.
+     * Obtiene los gastos del periodo agrupados por categoría.
      *
-     * @return array<int, array{categoria: string, total: float}>
+     * Invoca el procedimiento almacenado `sp_dashboard_gastos_categoria`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $start Fecha/hora inicial del rango.
+     * @param string $end Fecha/hora final exclusiva del rango.
+     * @return array<int, array{categoria: string, total: float}> Totales de gasto por categoría.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getExpensesByCategory(int $userId, string $start, string $end): array
     {
@@ -184,9 +235,15 @@ class DashboardModel
     }
 
     /**
-     * Presupuesto proyectado frente al gasto real por categoría.
+     * Obtiene el presupuesto proyectado frente al gasto real por categoría.
      *
-     * @return array<int, array{categoria: string, presupuestado: float, gastado: float}>
+     * Invoca el procedimiento almacenado `sp_dashboard_presupuesto_categoria`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $start Fecha/hora inicial del rango.
+     * @param string $end Fecha/hora final exclusiva del rango.
+     * @return array<int, array{categoria: string, presupuestado: float, gastado: float}> Comparativo de presupuesto vs. gasto real por categoría.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getBudgetByCategory(int $userId, string $start, string $end): array
     {
@@ -205,9 +262,13 @@ class DashboardModel
     }
 
     /**
-     * Todos los movimientos del usuario para filtros en tabla.
+     * Obtiene todos los movimientos del usuario para filtros en tabla del dashboard.
      *
-     * @return array<int, array{fecha_iso: string, fecha: string, descripcion: string, categoria: string, rubro: string, tipo: string, monto: float}>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, array{fecha_iso: string, fecha: string, descripcion: string, categoria: string, rubro: string, tipo: string, monto: float}> Listado completo de movimientos del usuario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getAllMovements(int $userId): array
     {
@@ -256,7 +317,16 @@ class DashboardModel
     }
 
     /**
-     * @return array<int, array<string, mixed>>|null
+     * Ejecuta uno de los procedimientos almacenados permitidos para el dashboard
+     * (`sp_dashboard_resumen`, `sp_dashboard_balance_mensual`, `sp_dashboard_gastos_categoria`
+     * o `sp_dashboard_presupuesto_categoria`).
+     *
+     * @param string $procedure Nombre del procedimiento almacenado (validado contra `self::ALLOWED_PROCEDURES`).
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $start Fecha/hora inicial del rango.
+     * @param string $end Fecha/hora final exclusiva del rango.
+     * @return array<int, array<string, mixed>>|null Filas obtenidas o null si el procedimiento no está permitido o falla.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     private function executeProcedure(string $procedure, int $userId, string $start, string $end): ?array
     {
@@ -288,6 +358,14 @@ class DashboardModel
         }
     }
 
+    /**
+     * Consume conjuntos de resultados adicionales tras ejecutar un procedimiento almacenado y cierra el cursor.
+     *
+     * No ejecuta consultas SQL nuevas; únicamente libera los cursores de $stmt.
+     *
+     * @param PDOStatement $stmt Sentencia PDO ejecutada.
+     * @return void
+     */
     private function clearPendingResults(PDOStatement $stmt): void
     {
         try {
@@ -300,6 +378,14 @@ class DashboardModel
         }
     }
 
+    /**
+     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
+     *
+     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
+     *
+     * @return PDO Instancia activa de conexión PDO.
+     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
+     */
     private function resolveConnection(): PDO
     {
         if ($this->connection instanceof PDO) {
@@ -333,6 +419,15 @@ class DashboardModel
         }
     }
 
+    /**
+     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
+     * @return mixed Valor resuelto de la variable o $default.
+     */
     private static function readEnv(string $key, mixed $default = null): mixed
     {
         if (function_exists('app_env')) {

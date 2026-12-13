@@ -9,11 +9,24 @@ use App\Models\BudgetHistoryModel;
 
 /**
  * Reglas de negocio para actualización de presupuesto mensual, historial y reportes asociados.
+ *
+ * Gestiona validaciones CSRF y numéricas del presupuesto, protege los montos ya asignados
+ * a rubros activos, arma los datos de vistas de historial y genera exportaciones CSV.
  */
 class BudgetHistoryService
 {
+    /**
+     * Modelo de persistencia para historial y reportes de presupuesto.
+     *
+     * @var BudgetHistoryModel
+     */
     private BudgetHistoryModel $model;
 
+    /**
+     * Inicializa el servicio de historial de presupuesto.
+     *
+     * @param BudgetHistoryModel|null $model Modelo de historial de presupuesto (por defecto instancia nueva).
+     */
     public function __construct(?BudgetHistoryModel $model = null)
     {
         $this->model = $model ?? new BudgetHistoryModel();
@@ -22,7 +35,7 @@ class BudgetHistoryService
     /**
      * Catálogo de mensajes para notificaciones de presupuesto.
      *
-     * @return array<string, array{0: string, 1: string}>
+     * @return array<string, array{0: string, 1: string}> Mapa de código de aviso a par [tipo, mensaje].
      */
     public function messages(): array
     {
@@ -40,7 +53,12 @@ class BudgetHistoryService
     /**
      * Resuelve el aviso a mostrar en la vista según la clave de alerta recibida por GET.
      *
-     * @return array{0: string, 1: string}|null
+     * Construye dinámicamente el mensaje de error cuando el código es 'menor_asignado'
+     * formateando el monto mínimo requerido en pesos.
+     *
+     * @param string|null $noticeKey Clave de notificación recibida por parámetro.
+     * @param string|null $minQuery  Monto mínimo asignado enviado cuando $noticeKey es 'menor_asignado'.
+     * @return array{0: string, 1: string}|null Par [tipo, mensaje] o null si no hay aviso válido.
      */
     public function resolveNotice(?string $noticeKey, ?string $minQuery = null): ?array
     {
@@ -62,7 +80,14 @@ class BudgetHistoryService
     /**
      * Valida y ejecuta la actualización del presupuesto mensual del usuario.
      *
-     * @return array{ok: bool, notice: string, min: ?int}
+     * Verifica token CSRF, entrada no vacía, formato monetario permitido, límite máximo
+     * de 10 dígitos significativos, existencia de variación real respecto al valor actual
+     * y restricción de no reducir por debajo del máximo mensual asignado a rubros.
+     *
+     * @param int         $userId    Identificador del usuario autenticado.
+     * @param string      $rawBudget Valor de presupuesto ingresado desde el formulario.
+     * @param string|null $csrfToken Token CSRF enviado en la petición POST.
+     * @return array{ok: bool, notice: string, min: ?int} Resultado de la operación, código de aviso y mínimo si aplica.
      */
     public function updateBudget(int $userId, string $rawBudget, ?string $csrfToken): array
     {
@@ -111,7 +136,11 @@ class BudgetHistoryService
     /**
      * Prepara todos los datos requeridos por las vistas de presupuestos e historial.
      *
-     * @return array<string, mixed>
+     * @param int         $userId         Identificador del usuario autenticado.
+     * @param string|null $noticeKey      Clave de aviso recibida por GET.
+     * @param string|null $minQuery       Monto mínimo recibido por GET para alertas de asignación.
+     * @param string|null $selectedPeriod Periodo 'YYYY-MM' seleccionado para el reporte mensual.
+     * @return array<string, mixed> Datos consolidados para renderizar la vista de presupuesto e historial.
      */
     public function buildViewData(
         int $userId,
@@ -172,8 +201,11 @@ class BudgetHistoryService
     /**
      * Prepara movimientos filtrados y presupuesto vigente para exportación.
      *
-     * @param array<string, mixed> $rawFilters
-     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float}
+     * Normaliza los filtros opcionales 'desde', 'hasta' y 'tipo' antes de consultar el modelo.
+     *
+     * @param int                  $userId     Identificador del usuario autenticado.
+     * @param array<string, mixed> $rawFilters Filtros crudos recibidos desde la petición.
+     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float} Datos listos para exportar.
      */
     public function getExportData(int $userId, array $rawFilters = []): array
     {
@@ -192,7 +224,9 @@ class BudgetHistoryService
     /**
      * Genera el contenido CSV (UTF-8 con BOM y separador ;) de movimientos filtrados.
      *
-     * @param array<int, array<string, mixed>> $movements
+     * @param array<int, array<string, mixed>> $movements Listado de movimientos a serializar en CSV.
+     * @return string Contenido CSV codificado en UTF-8 con BOM.
+     * @throws \RuntimeException Si no se puede inicializar el flujo temporal php://temp en memoria.
      */
     public function generateMovementsCsv(array $movements): string
     {

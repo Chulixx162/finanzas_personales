@@ -14,23 +14,46 @@ use Throwable;
  */
 class CategoryReportModel
 {
+    /**
+     * Lista blanca de procedimientos almacenados permitidos para consultas de reportes.
+     *
+     * @var array<int, string>
+     */
     private const ALLOWED_PROCEDURES = [
         'sp_reporte_por_categoria',
         'sp_reporte_totales_periodo',
     ];
 
+    /**
+     * Conexión PDO inyectada o resuelta bajo demanda.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection;
 
+    /**
+     * Inicializa el modelo con una conexión PDO opcional.
+     *
+     * No realiza consultas SQL ni invoca procedimientos almacenados.
+     *
+     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
+     */
     public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
     }
 
     /**
-     * Movimientos del usuario agrupados por categoría para un rango de fechas.
+     * Obtiene los movimientos del usuario agrupados por categoría para un rango de fechas.
+     *
+     * Invoca el procedimiento almacenado `sp_reporte_por_categoria`.
      * Devuelve null si el procedimiento almacenado falla.
      *
-     * @return array<int, array{id_categoria: int, categoria: string, total_movimientos: int, total_ingresos: float, total_gastos: float}>|null
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $from Fecha inicial del periodo (`YYYY-MM-DD`).
+     * @param string $to Fecha final del periodo (`YYYY-MM-DD`).
+     * @return array<int, array{id_categoria: int, categoria: string, total_movimientos: int, total_ingresos: float, total_gastos: float}>|null Filas agrupadas por categoría o null en caso de error.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getReportByCategory(int $userId, string $from, string $to): ?array
     {
@@ -56,10 +79,16 @@ class CategoryReportModel
     }
 
     /**
-     * Totales generales de ingresos, gastos y cantidad de movimientos del periodo.
+     * Obtiene los totales generales de ingresos, gastos y cantidad de movimientos del periodo.
+     *
+     * Invoca el procedimiento almacenado `sp_reporte_totales_periodo`.
      * Devuelve null si el procedimiento almacenado falla.
      *
-     * @return array{ingresos: float, gastos: float, movimientos: int}|null
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $from Fecha inicial del periodo (`YYYY-MM-DD`).
+     * @param string $to Fecha final del periodo (`YYYY-MM-DD`).
+     * @return array{ingresos: float, gastos: float, movimientos: int}|null Totales del periodo o null si falla el procedimiento.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getPeriodTotals(int $userId, string $from, string $to): ?array
     {
@@ -88,6 +117,12 @@ class CategoryReportModel
 
     /**
      * Obtiene el presupuesto mensual vigente del usuario (null si no está definido).
+     *
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return float|null Presupuesto mensual del usuario o null si no tiene uno asignado o ocurre un error.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getUserBudget(int $userId): ?float
     {
@@ -115,8 +150,12 @@ class CategoryReportModel
     /**
      * Obtiene los movimientos filtrados del usuario para exportar a CSV o PDF.
      *
-     * @param array{desde?: string, hasta?: string, tipo?: string} $filters
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param array{desde?: string, hasta?: string, tipo?: string} $filters Criterios opcionales de fecha inicial, fecha final y tipo de movimiento.
+     * @return array<int, array<string, mixed>> Lista de movimientos con información de rubro y categoría.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMovementsForExport(int $userId, array $filters = []): array
     {
@@ -172,7 +211,15 @@ class CategoryReportModel
     }
 
     /**
-     * @return array<int, array<string, mixed>>|null
+     * Ejecuta uno de los procedimientos almacenados permitidos para reportes (`sp_reporte_por_categoria`
+     * o `sp_reporte_totales_periodo`) y libera los conjuntos de resultados pendientes.
+     *
+     * @param string $procedure Nombre del procedimiento almacenado (validado contra `self::ALLOWED_PROCEDURES`).
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $from Fecha inicial del periodo (`YYYY-MM-DD`).
+     * @param string $to Fecha final del periodo (`YYYY-MM-DD`).
+     * @return array<int, array<string, mixed>>|null Filas retornadas por el procedimiento o null si no está permitido o falla.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     private function executeReportProcedure(string $procedure, int $userId, string $from, string $to): ?array
     {
@@ -204,6 +251,14 @@ class CategoryReportModel
         }
     }
 
+    /**
+     * Consume conjuntos de resultados adicionales tras ejecutar un procedimiento almacenado y cierra el cursor.
+     *
+     * No ejecuta consultas SQL nuevas; únicamente libera los cursores de $stmt.
+     *
+     * @param PDOStatement $stmt Sentencia PDO ejecutada.
+     * @return void
+     */
     private function clearPendingResults(PDOStatement $stmt): void
     {
         try {
@@ -216,6 +271,14 @@ class CategoryReportModel
         }
     }
 
+    /**
+     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
+     *
+     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
+     *
+     * @return PDO Instancia activa de conexión PDO.
+     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
+     */
     private function resolveConnection(): PDO
     {
         if ($this->connection instanceof PDO) {
@@ -249,6 +312,15 @@ class CategoryReportModel
         }
     }
 
+    /**
+     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
+     * @return mixed Valor resuelto de la variable o $default.
+     */
     private static function readEnv(string $key, mixed $default = null): mixed
     {
         if (function_exists('app_env')) {

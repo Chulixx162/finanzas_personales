@@ -15,17 +15,33 @@ use Throwable;
  */
 class BudgetHistoryModel
 {
+    /**
+     * Conexión PDO inyectada o resuelta bajo demanda.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection;
 
+    /**
+     * Inicializa el modelo con una conexión PDO opcional.
+     *
+     * No realiza consultas SQL ni invoca procedimientos almacenados.
+     *
+     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
+     */
     public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
     }
 
     /**
-     * Historial de cambios de presupuesto del usuario, del más reciente al más antiguo.
+     * Obtiene el historial de cambios de presupuesto del usuario, del más reciente al más antiguo.
      *
-     * @return array<int, array<string, mixed>>
+     * Consulta la tabla `historial_presupuesto`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, array<string, mixed>> Lista de registros históricos de cambios de presupuesto.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getHistory(int $userId): array
     {
@@ -56,7 +72,13 @@ class BudgetHistoryModel
     }
 
     /**
-     * Presupuesto mensual vigente del usuario (null si aún no tiene uno definido).
+     * Obtiene el presupuesto mensual vigente del usuario (null si aún no tiene uno definido).
+     *
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return float|null Monto del presupuesto mensual o null si no está definido o falla la consulta.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getCurrentBudget(int $userId): ?float
     {
@@ -81,7 +103,14 @@ class BudgetHistoryModel
     }
 
     /**
-     * Actualiza el presupuesto mensual mediante el procedimiento almacenado sp_actualizar_presupuesto.
+     * Actualiza el presupuesto mensual del usuario.
+     *
+     * Invoca el procedimiento almacenado `sp_actualizar_presupuesto`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param float $newBudget Nuevo monto de presupuesto mensual.
+     * @return bool True si el procedimiento se ejecutó correctamente, false en caso de error.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function updateMonthlyBudget(int $userId, float $newBudget): bool
     {
@@ -106,9 +135,14 @@ class BudgetHistoryModel
     }
 
     /**
-     * Uso del presupuesto del mes actual agrupado por categoría.
+     * Calcula el uso del presupuesto del mes actual agrupado por categoría.
      *
-     * @return array<int, array{id_categoria: int, categoria: string, asignado: float, gastado: float}>
+     * Consulta las tablas `categorias`, `rubros` y `movimientos`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional para determinar el mes actual.
+     * @return array<int, array{id_categoria: int, categoria: string, asignado: float, gastado: float}> Resumen de asignación y gasto por categoría.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getBudgetUsage(int $userId, ?DateTimeImmutable $today = null): array
     {
@@ -161,7 +195,14 @@ class BudgetHistoryModel
     }
 
     /**
-     * Cupo máximo asignado a los rubros del usuario en algún mes desde el mes actual.
+     * Calcula el cupo máximo mensual asignado a los rubros del usuario en algún mes desde el mes actual.
+     *
+     * Consulta las tablas `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional para calcular el mes actual.
+     * @return float Monto máximo asignado en un mes vigente o futuro.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMaxMonthlyAllocated(int $userId, ?DateTimeImmutable $today = null): float
     {
@@ -223,9 +264,13 @@ class BudgetHistoryModel
     }
 
     /**
-     * Obtiene los meses (YYYY-MM) con movimientos registrados o rubros activos.
+     * Obtiene los meses (YYYY-MM) con movimientos registrados o rubros activos del usuario.
      *
-     * @return array<int, string>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, string> Lista de periodos en formato `YYYY-MM` ordenados descendentemente.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMonthsWithMovements(int $userId): array
     {
@@ -281,7 +326,12 @@ class BudgetHistoryModel
     /**
      * Obtiene el reporte financiero mensual (ingresos, gastos, balance y transacciones).
      *
-     * @return array{transacciones: array<int, array<string, mixed>>, totalIngresos: float, totalGastos: float, balance: float}
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $period Periodo mensual en formato `YYYY-MM`.
+     * @return array{transacciones: array<int, array<string, mixed>>, totalIngresos: float, totalGastos: float, balance: float} Totales y detalle de transacciones del mes.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMonthlyFinancialReport(int $userId, string $period): array
     {
@@ -329,8 +379,12 @@ class BudgetHistoryModel
     /**
      * Obtiene los movimientos filtrados del usuario para exportar a CSV o PDF.
      *
-     * @param array{desde?: string, hasta?: string, tipo?: string} $filters
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param array{desde?: string, hasta?: string, tipo?: string} $filters Criterios opcionales de rango de fechas y tipo de movimiento.
+     * @return array<int, array<string, mixed>> Lista de movimientos con nombre de rubro y categoría.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMovementsForExport(int $userId, array $filters = []): array
     {
@@ -384,6 +438,14 @@ class BudgetHistoryModel
         }
     }
 
+    /**
+     * Convierte una fecha `YYYY-MM...` en un índice entero de mes absoluto para comparaciones.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $date Fecha con prefijo `YYYY-MM`.
+     * @return int|null Índice numérico del mes o null si el formato no coincide.
+     */
     private function monthIndex(string $date): ?int
     {
         if (preg_match('/^(\d{4})-(\d{2})/', $date, $m) !== 1) {
@@ -393,6 +455,14 @@ class BudgetHistoryModel
         return ((int) $m[1] * 12) + ((int) $m[2] - 1);
     }
 
+    /**
+     * Consume conjuntos de resultados adicionales tras ejecutar un procedimiento almacenado y cierra el cursor.
+     *
+     * No ejecuta consultas SQL nuevas; únicamente libera los cursores de $stmt.
+     *
+     * @param PDOStatement $stmt Sentencia PDO ejecutada.
+     * @return void
+     */
     private function clearPendingResults(PDOStatement $stmt): void
     {
         try {
@@ -405,6 +475,14 @@ class BudgetHistoryModel
         }
     }
 
+    /**
+     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
+     *
+     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
+     *
+     * @return PDO Instancia activa de conexión PDO.
+     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
+     */
     private function resolveConnection(): PDO
     {
         if ($this->connection instanceof PDO) {
@@ -438,6 +516,15 @@ class BudgetHistoryModel
         }
     }
 
+    /**
+     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
+     * @return mixed Valor resuelto de la variable o $default.
+     */
     private static function readEnv(string $key, mixed $default = null): mixed
     {
         if (function_exists('app_env')) {

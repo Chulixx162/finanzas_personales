@@ -14,15 +14,32 @@ use Throwable;
  */
 class PasswordResetModel
 {
+    /**
+     * Conexión PDO inyectada o resuelta bajo demanda.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection;
 
+    /**
+     * Inicializa el modelo con una conexión PDO opcional.
+     *
+     * No realiza consultas SQL ni invoca procedimientos almacenados.
+     *
+     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
+     */
     public function __construct(?PDO $connection = null)
     {
         $this->connection = $connection;
     }
 
     /**
-     * El token que llega por URL debe tener exactamente 64 caracteres hexadecimales.
+     * Valida que el token recibido por URL tenga exactamente 64 caracteres hexadecimales.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $token Token en texto plano recibido en la solicitud.
+     * @return bool True si cumple el formato hexadecimal de 64 caracteres.
      */
     public function hasValidFormat(string $token): bool
     {
@@ -31,6 +48,14 @@ class PasswordResetModel
 
     /**
      * Guarda el hash SHA-256 del token de recuperación con tiempo de expiración.
+     *
+     * Invoca el procedimiento almacenado `sp_crear_token_recuperacion`.
+     *
+     * @param int $userId Identificador del usuario solicitante.
+     * @param string $tokenHash Hash SHA-256 del token generado.
+     * @param int $minutes Minutos de vigencia del token (por defecto 60).
+     * @return bool True si el token fue registrado correctamente, false en caso de error.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function createToken(int $userId, string $tokenHash, int $minutes = 60): bool
     {
@@ -56,6 +81,12 @@ class PasswordResetModel
 
     /**
      * Indica si el token existe, no ha sido usado y no ha expirado.
+     *
+     * Invoca el procedimiento almacenado `sp_validar_token_recuperacion`.
+     *
+     * @param string $token Token en texto plano (64 caracteres hexadecimales).
+     * @return bool True si el token es válido y vigente, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function isTokenValid(string $token): bool
     {
@@ -85,7 +116,14 @@ class PasswordResetModel
     }
 
     /**
-     * Restablece la contraseña si el token es válido y lo invalida.
+     * Restablece la contraseña del usuario si el token es válido y lo invalida.
+     *
+     * Invoca el procedimiento almacenado `sp_restablecer_contrasena`.
+     *
+     * @param string $token Token en texto plano (64 caracteres hexadecimales).
+     * @param string $newPassword Nueva contraseña en texto plano a cifrar con BCrypt.
+     * @return bool True si la contraseña se restableció correctamente, false en caso contrario.
+     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function resetPasswordWithToken(string $token, string $newPassword): bool
     {
@@ -115,6 +153,14 @@ class PasswordResetModel
         }
     }
 
+    /**
+     * Consume conjuntos de resultados adicionales tras ejecutar un procedimiento almacenado y cierra el cursor.
+     *
+     * No ejecuta consultas SQL nuevas; únicamente libera los cursores de $stmt.
+     *
+     * @param PDOStatement $stmt Sentencia PDO ejecutada.
+     * @return void
+     */
     private function clearPendingResults(PDOStatement $stmt): void
     {
         try {
@@ -127,6 +173,14 @@ class PasswordResetModel
         }
     }
 
+    /**
+     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
+     *
+     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
+     *
+     * @return PDO Instancia activa de conexión PDO.
+     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
+     */
     private function resolveConnection(): PDO
     {
         if ($this->connection instanceof PDO) {
@@ -160,6 +214,15 @@ class PasswordResetModel
         }
     }
 
+    /**
+     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
+     * @return mixed Valor resuelto de la variable o $default.
+     */
     private static function readEnv(string $key, mixed $default = null): mixed
     {
         if (function_exists('app_env')) {

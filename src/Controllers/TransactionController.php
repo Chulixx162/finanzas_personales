@@ -14,13 +14,30 @@ use InvalidArgumentException;
 
 /**
  * Controlador POO para la gestión de movimientos financieros (ingresos y gastos).
+ *
+ * Atiende el adaptador `controllers/transactionsController.php` y las vistas en `views/transactions/`.
  */
 class TransactionController extends Controller
 {
+    /**
+     * Monto máximo permitido para un movimiento financiero (DECIMAL(12,2)).
+     *
+     * @var float
+     */
     public const MAX_MONTO = EntityValidator::MAX_DECIMAL_12_2;
 
+    /**
+     * Modelo de acceso a datos para movimientos, filtros y alertas presupuestarias.
+     *
+     * @var TransactionModel
+     */
     private TransactionModel $transactionModel;
 
+    /**
+     * Inicializa el controlador con el modelo de transacciones.
+     *
+     * @param ?TransactionModel $transactionModel Modelo de movimientos (opcional, se instancia por defecto).
+     */
     public function __construct(?TransactionModel $transactionModel = null)
     {
         $this->transactionModel = $transactionModel ?? new TransactionModel();
@@ -29,7 +46,14 @@ class TransactionController extends Controller
     /**
      * Despacha la acción solicitada y devuelve los datos requeridos por la vista.
      *
-     * @return array<string, mixed>
+     * Ruta/Acción: `GET|POST controllers/transactionsController.php?action=index|create|store|edit|update`.
+     * Validaciones: exige usuario autenticado mediante {@see Auth::requireAuth()} y resuelve la acción
+     * desde `$action` o `$_GET['action']` (por defecto `'index'`).
+     *
+     * @param ?string $action Nombre de la acción a despachar (opcional; fallback a `$_GET['action']`).
+     * @return array<string, mixed> Datos requeridos por la vista correspondiente (en `store` y `update` redirige).
+     *
+     * @throws \RuntimeException Si falla la autenticación con callback personalizado o la consulta de datos.
      */
     public function handle(?string $action = null): array
     {
@@ -48,7 +72,14 @@ class TransactionController extends Controller
     /**
      * Lista movimientos filtrados, totales y estado de alerta del presupuesto mensual.
      *
-     * @return array<string, mixed>
+     * Ruta/Acción: `GET views/transactions/index.php` (`action=index`).
+     * Validaciones: exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}) y normaliza
+     * los filtros de `$_GET` contra las categorías válidas del usuario.
+     *
+     * @param ?int $userId ID del usuario autenticado (opcional).
+     * @return array<string, mixed> Catálogo de categorías, filtros activos, movimientos, resumen y alerta de presupuesto.
+     *
+     * @throws \RuntimeException Si falla la autenticación o la consulta en base de datos.
      */
     public function index(?int $userId = null): array
     {
@@ -72,7 +103,13 @@ class TransactionController extends Controller
     /**
      * Prepara los rubros disponibles para el formulario de creación de movimientos.
      *
-     * @return array<string, mixed>
+     * Ruta/Acción: `GET views/transactions/create.php` (`action=create`).
+     * Validaciones: exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}).
+     *
+     * @param ?int $userId ID del usuario autenticado (opcional).
+     * @return array<string, mixed> Arreglo con la clave `'rubros'` disponible para selección.
+     *
+     * @throws \RuntimeException Si falla la autenticación o la consulta de rubros.
      */
     public function create(?int $userId = null): array
     {
@@ -84,8 +121,17 @@ class TransactionController extends Controller
     }
 
     /**
-     * Valida monto/tipo, instancia Ingreso o Gasto, registra el movimiento
+     * Valida monto/tipo, instancia `Ingreso` o `Gasto`, registra el movimiento
      * y agrega parámetros de alerta si el gasto supera el 80 % o 100 % del presupuesto.
+     *
+     * Ruta/Acción: `POST controllers/transactionsController.php?action=store`.
+     * Validaciones: exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}), método HTTP POST
+     * y validación de entidad (`id_rubro > 0`, `tipo` válido, `0 < monto <= MAX_MONTO`, fecha y descripción <= 255)
+     * mediante {@see buildValidatedMovement()}.
+     * Responsabilidades: persiste el movimiento con {@see TransactionModel::create()} y redirige con resultado y alertas.
+     *
+     * @param ?int $userId ID del usuario autenticado (opcional).
+     * @return never
      */
     public function store(?int $userId = null): never
     {
@@ -124,7 +170,15 @@ class TransactionController extends Controller
     /**
      * Prepara los datos para editar un movimiento existente.
      *
-     * @return array<string, mixed>
+     * Ruta/Acción: `GET views/transactions/edit.php?id={id}` (`action=edit`).
+     * Validaciones: exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}), convierte `$_GET['id']`
+     * a entero positivo y consulta el movimiento asegurando pertenencia al usuario.
+     * Responsabilidades: retorna el movimiento encontrado (o `null`), los rubros disponibles y el token CSRF.
+     *
+     * @param ?int $userId ID del usuario autenticado (opcional).
+     * @return array<string, mixed> Claves `'movimiento'`, `'rubros'` y `'csrf'`.
+     *
+     * @throws \RuntimeException Si falla la autenticación o la consulta en base de datos.
      */
     public function edit(?int $userId = null): array
     {
@@ -142,6 +196,18 @@ class TransactionController extends Controller
 
     /**
      * Actualiza un movimiento existente validando CSRF, monto, tipo y pertenencia.
+     *
+     * Ruta/Acción: `POST controllers/transactionsController.php?action=update`.
+     * Validaciones:
+     * - Exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}) y método HTTP POST.
+     * - Verifica token CSRF mediante {@see verifyCsrf()}.
+     * - Valida `id_movimiento > 0`, fecha normalizada con {@see TransactionModel::normalizeMovementDate()} y
+     *   construcción de entidad con {@see buildValidatedMovement()}.
+     * Responsabilidades: actualiza el registro vía {@see TransactionModel::update()} verificando pertenencia y redirige
+     * al listado con mensajes de éxito/error y parámetros de alerta presupuestaria.
+     *
+     * @param ?int $userId ID del usuario autenticado (opcional).
+     * @return never
      */
     public function update(?int $userId = null): never
     {
@@ -185,7 +251,15 @@ class TransactionController extends Controller
     }
 
     /**
-     * Valida los datos de entrada e instancia Ingreso o Gasto mediante Movimiento::crearDesdeTipo().
+     * Valida los datos de entrada e instancia `Ingreso` o `Gasto` mediante `Movimiento::crearDesdeTipo()`.
+     *
+     * @param int    $idRubro      Identificador del rubro asociado (debe ser mayor a 0).
+     * @param string $tipo         Tipo de movimiento (`Movimiento::TIPO_INGRESO` o `Movimiento::TIPO_GASTO`).
+     * @param float  $monto        Monto positivo menor o igual a {@see MAX_MONTO}.
+     * @param string $fecha        Fecha del movimiento normalizada.
+     * @param string $descripcion  Descripción opcional del movimiento.
+     * @param ?int   $idMovimiento Identificador del movimiento en edición (null al crear).
+     * @return ?Movimiento Instancia validada de `Ingreso` o `Gasto`, o `null` si algún parámetro es inválido.
      */
     private function buildValidatedMovement(
         int $idRubro,
