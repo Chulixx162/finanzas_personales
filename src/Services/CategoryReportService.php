@@ -239,7 +239,7 @@ class CategoryReportService
      * Prepara los movimientos filtrados y el presupuesto vigente para exportación CSV o PDF.
      *
      * @param array<string, mixed> $rawFilters
-     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float}
+     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float, filtros: array{desde: string, hasta: string, tipo: string}}
      */
     public function getExportData(int $userId, array $rawFilters = []): array
     {
@@ -252,6 +252,7 @@ class CategoryReportService
         return [
             'movimientos'       => $this->model->getMovementsForExport($userId, $filters),
             'presupuestoActual' => $this->model->getUserBudget($userId),
+            'filtros'           => $filters,
         ];
     }
 

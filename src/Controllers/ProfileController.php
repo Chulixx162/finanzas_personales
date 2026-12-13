@@ -9,6 +9,7 @@ use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Session;
 use App\Models\ProfileModel;
+use App\Services\AuthService;
 use App\Services\DocumentService;
 use PDOException;
 use Throwable;
@@ -133,6 +134,10 @@ class ProfileController extends Controller
         Session::start();
 
         if (!Auth::check()) {
+            Auth::restoreRememberedSession();
+        }
+
+        if (!Auth::check()) {
             if ($this->isAjaxRequest()) {
                 $this->respondJsonClean(['ok' => false, 'error' => 'sesion'], 401);
             }
@@ -204,6 +209,12 @@ class ProfileController extends Controller
 
         if (!$this->profileModel->deleteAccount($userId)) {
             $this->fail('eliminacion');
+        }
+
+        try {
+            (new AuthService())->forgetRememberCookie();
+        } catch (Throwable $e) {
+            // No bloquear el cierre de sesión si falla la limpieza de la cookie auxiliar.
         }
 
         Auth::logout();

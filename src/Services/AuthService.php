@@ -94,7 +94,7 @@ class AuthService
         bool $acceptedTerms
     ): array {
         $name  = trim($nameInput);
-        $email = trim($emailInput);
+        $email = strtolower(trim($emailInput));
 
         if ($name === '' || strlen($name) < 2) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=nombre_invalido'];
