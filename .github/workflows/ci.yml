@@ -1,0 +1,41 @@
+name: CI - Calidad y Pruebas POO
+
+on:
+  push:
+    branches: [develop, QA, main]
+  pull_request:
+    branches: [develop, QA, main]
+
+jobs:
+  quality:
+    name: PHP Lint, PHPStan y PHPUnit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, pdo_mysql, json
+          tools: composer:v2
+          coverage: none
+
+      - name: Validar composer.json
+        run: composer validate --strict
+
+      - name: Instalar dependencias de Composer
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Verificar sintaxis PHP (lint)
+        run: |
+          find src config controllers models views public -type f -name '*.php' -print0 \
+            | xargs -0 -n1 php -l
+
+      - name: Ejecutar análisis estático (PHPStan)
+        run: composer analyse
+
+      - name: Ejecutar pruebas unitarias (PHPUnit)
+        run: composer test
