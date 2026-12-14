@@ -4,27 +4,17 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
-use PDOException;
-use PDOStatement;
 use Throwable;
 
 /**
  * Modelo POO (PDO) para consultas de reportes por categoría y exportación de movimientos.
  */
-class CategoryReportModel
+class CategoryReportModel extends BaseModel
 {
     private const ALLOWED_PROCEDURES = [
         'sp_reporte_por_categoria',
         'sp_reporte_totales_periodo',
     ];
-
-    private ?PDO $connection;
-
-    public function __construct(?PDO $connection = null)
-    {
-        $this->connection = $connection;
-    }
 
     /**
      * Movimientos del usuario agrupados por categoría para un rango de fechas.
@@ -40,19 +30,13 @@ class CategoryReportModel
             return null;
         }
 
-        $report = [];
-
-        foreach ($rows as $row) {
-            $report[] = [
-                'id_categoria'      => (int) $row['id_categoria'],
-                'categoria'         => (string) $row['categoria'],
-                'total_movimientos' => (int) $row['total_movimientos'],
-                'total_ingresos'    => (float) $row['total_ingresos'],
-                'total_gastos'      => (float) $row['total_gastos'],
-            ];
-        }
-
-        return $report;
+        return array_map(static fn(array $row): array => [
+            'id_categoria'      => (int) $row['id_categoria'],
+            'categoria'         => (string) $row['categoria'],
+            'total_movimientos' => (int) $row['total_movimientos'],
+            'total_ingresos'    => (float) $row['total_ingresos'],
+            'total_gastos'      => (float) $row['total_gastos'],
+        ], $rows);
     }
 
     /**
@@ -91,23 +75,13 @@ class CategoryReportModel
      */
     public function getUserBudget(int $userId): ?float
     {
-        $pdo = $this->resolveConnection();
         $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
+            $value = $this->queryScalar($sql, [$userId]);
 
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            if (!$row || $row['presupuesto_mensual'] === null) {
-                return null;
-            }
-
-            return (float) $row['presupuesto_mensual'];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $value !== null ? (float) $value : null;
+        } catch (Throwable $e) {
             return null;
         }
     }
@@ -120,7 +94,6 @@ class CategoryReportModel
      */
     public function getMovementsForExport(int $userId, array $filters = []): array
     {
-        $pdo        = $this->resolveConnection();
         $conditions = ['c.id_usuario = ?'];
         $params     = [$userId];
 
@@ -158,15 +131,8 @@ class CategoryReportModel
         ";
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute($params);
-
-            $movements = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            return is_array($movements) ? $movements : [];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->query($sql, $params);
+        } catch (Throwable $e) {
             return [];
         }
     }
@@ -177,93 +143,14 @@ class CategoryReportModel
     private function executeReportProcedure(string $procedure, int $userId, string $from, string $to): ?array
     {
         if (!in_array($procedure, self::ALLOWED_PROCEDURES, true)) {
-            error_log('Procedimiento no permitido en reportes: ' . $procedure);
+            $this->logError('executeReportProcedure', 'Procedimiento no permitido en reportes: ' . $procedure);
             return null;
         }
 
-        $pdo  = $this->resolveConnection();
-        $sql  = "CALL {$procedure}(?, ?, ?)";
-        $stmt = null;
-
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId, $from, $to]);
-
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $this->clearPendingResults($stmt);
-
-            return is_array($rows) ? $rows : [];
-        } catch (PDOException $e) {
-            error_log($procedure . ': ' . $e->getMessage());
-
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
-
-            return null;
-        }
-    }
-
-    private function clearPendingResults(PDOStatement $stmt): void
-    {
-        try {
-            while ($stmt->nextRowset()) {
-                // Consume cualquier conjunto de resultados adicional dejado por CALL.
-            }
-            $stmt->closeCursor();
+            return $this->callProcedure($procedure, [$userId, $from, $to]);
         } catch (Throwable $e) {
-            error_log('Reportes (liberar resultados PDO): ' . $e->getMessage());
+            return null;
         }
-    }
-
-    private function resolveConnection(): PDO
-    {
-        if ($this->connection instanceof PDO) {
-            return $this->connection;
-        }
-
-        $envFile = dirname(__DIR__, 2) . '/config/env.php';
-        if (!function_exists('app_env') && is_file($envFile)) {
-            require_once $envFile;
-        }
-
-        $host     = (string) self::readEnv('DB_HOST', '127.0.0.1');
-        $port     = (int) self::readEnv('DB_PORT', 3306);
-        $user     = (string) self::readEnv('DB_USER', 'root');
-        $password = (string) self::readEnv('DB_PASS', '');
-        $database = (string) self::readEnv('DB_NAME', 'finanzas_personales');
-
-        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
-
-        try {
-            $this->connection = new PDO($dsn, $user, $password, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
-
-            return $this->connection;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            throw new \RuntimeException('Error al conectar con la base de datos mediante PDO.', (int) $e->getCode(), $e);
-        }
-    }
-
-    private static function readEnv(string $key, mixed $default = null): mixed
-    {
-        if (function_exists('app_env')) {
-            return app_env($key, $default);
-        }
-
-        $value = getenv($key);
-        if ($value === false) {
-            $value = $_ENV[$key] ?? $_SERVER[$key] ?? false;
-        }
-
-        if ($value === false || $value === null || $value === '') {
-            return $default;
-        }
-
-        return $value;
     }
 }

@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
-use PDOException;
-use PDOStatement;
 use Throwable;
 
 /**
  * Modelo POO (PDO) para consultas del dashboard y datos de gráficos.
  */
-class DashboardModel
+class DashboardModel extends BaseModel
 {
     private const ALLOWED_PROCEDURES = [
         'sp_dashboard_resumen',
@@ -21,13 +18,6 @@ class DashboardModel
         'sp_dashboard_presupuesto_categoria',
     ];
 
-    private ?PDO $connection;
-
-    public function __construct(?PDO $connection = null)
-    {
-        $this->connection = $connection;
-    }
-
     /**
      * Obtiene datos básicos del usuario para validar sesión activa.
      *
@@ -35,17 +25,12 @@ class DashboardModel
      */
     public function getUserById(int $userId): ?array
     {
-        $pdo = $this->resolveConnection();
         $sql = 'SELECT id_usuario, nombre, correo, presupuesto_mensual FROM usuarios WHERE id_usuario = ? LIMIT 1';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
+            $row = $this->queryOne($sql, [$userId]);
 
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            if (!$row) {
+            if ($row === null) {
                 return null;
             }
 
@@ -55,8 +40,7 @@ class DashboardModel
                 'correo'              => (string) $row['correo'],
                 'presupuesto_mensual' => (float) ($row['presupuesto_mensual'] ?? 0.0),
             ];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+        } catch (Throwable $e) {
             return null;
         }
     }
@@ -85,19 +69,11 @@ class DashboardModel
      */
     public function getUserBudget(int $userId): float
     {
-        $pdo = $this->resolveConnection();
         $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
-
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            return (float) ($row['presupuesto_mensual'] ?? 0.0);
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return (float) ($this->queryScalar($sql, [$userId]) ?? 0.0);
+        } catch (Throwable $e) {
             return 0.0;
         }
     }
@@ -109,7 +85,6 @@ class DashboardModel
      */
     public function getRecentMovements(int $userId, string $start, string $end): array
     {
-        $pdo = $this->resolveConnection();
         $sql = "
             SELECT
                 DATE_FORMAT(m.fecha, '%d/%m/%Y') AS fecha,
@@ -131,24 +106,16 @@ class DashboardModel
         ";
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId, $start, $end]);
+            $rows = $this->query($sql, [$userId, $start, $end]);
 
-            $rows = [];
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-                $rows[] = [
-                    (string) $row['fecha'],
-                    (string) $row['descripcion'],
-                    (string) $row['categoria'],
-                    (string) $row['tipo'],
-                    (float) $row['monto'],
-                ];
-            }
-            $stmt->closeCursor();
-
-            return $rows;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return array_map(static fn(array $row): array => [
+                (string) $row['fecha'],
+                (string) $row['descripcion'],
+                (string) $row['categoria'],
+                (string) $row['tipo'],
+                (float) $row['monto'],
+            ], $rows);
+        } catch (Throwable $e) {
             return [];
         }
     }
@@ -172,15 +139,10 @@ class DashboardModel
     {
         $rows = $this->executeProcedure('sp_dashboard_gastos_categoria', $userId, $start, $end) ?? [];
 
-        $result = [];
-        foreach ($rows as $row) {
-            $result[] = [
-                'categoria' => (string) $row['categoria'],
-                'total'     => (float) $row['total'],
-            ];
-        }
-
-        return $result;
+        return array_map(static fn(array $row): array => [
+            'categoria' => (string) $row['categoria'],
+            'total'     => (float) $row['total'],
+        ], $rows);
     }
 
     /**
@@ -192,16 +154,11 @@ class DashboardModel
     {
         $rows = $this->executeProcedure('sp_dashboard_presupuesto_categoria', $userId, $start, $end) ?? [];
 
-        $result = [];
-        foreach ($rows as $row) {
-            $result[] = [
-                'categoria'     => (string) $row['categoria'],
-                'presupuestado' => (float) $row['presupuestado'],
-                'gastado'       => (float) $row['gastado'],
-            ];
-        }
-
-        return $result;
+        return array_map(static fn(array $row): array => [
+            'categoria'     => (string) $row['categoria'],
+            'presupuestado' => (float) $row['presupuestado'],
+            'gastado'       => (float) $row['gastado'],
+        ], $rows);
     }
 
     /**
@@ -211,7 +168,6 @@ class DashboardModel
      */
     public function getAllMovements(int $userId): array
     {
-        $pdo = $this->resolveConnection();
         $sql = "
             SELECT
                 DATE_FORMAT(m.fecha, '%Y-%m-%d') AS fecha_iso,
@@ -231,26 +187,18 @@ class DashboardModel
         ";
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
+            $rows = $this->query($sql, [$userId]);
 
-            $movements = [];
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-                $movements[] = [
-                    'fecha_iso'   => (string) $row['fecha_iso'],
-                    'fecha'       => (string) $row['fecha'],
-                    'descripcion' => (string) $row['descripcion'],
-                    'categoria'   => (string) $row['categoria'],
-                    'rubro'       => (string) $row['rubro'],
-                    'tipo'        => (string) $row['tipo'],
-                    'monto'       => (float) $row['monto'],
-                ];
-            }
-            $stmt->closeCursor();
-
-            return $movements;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return array_map(static fn(array $row): array => [
+                'fecha_iso'   => (string) $row['fecha_iso'],
+                'fecha'       => (string) $row['fecha'],
+                'descripcion' => (string) $row['descripcion'],
+                'categoria'   => (string) $row['categoria'],
+                'rubro'       => (string) $row['rubro'],
+                'tipo'        => (string) $row['tipo'],
+                'monto'       => (float) $row['monto'],
+            ], $rows);
+        } catch (Throwable $e) {
             return [];
         }
     }
@@ -261,93 +209,14 @@ class DashboardModel
     private function executeProcedure(string $procedure, int $userId, string $start, string $end): ?array
     {
         if (!in_array($procedure, self::ALLOWED_PROCEDURES, true)) {
-            error_log('Procedimiento no permitido en dashboard: ' . $procedure);
+            $this->logError('executeProcedure', 'Procedimiento no permitido en dashboard: ' . $procedure);
             return null;
         }
 
-        $pdo  = $this->resolveConnection();
-        $sql  = "CALL {$procedure}(?, ?, ?)";
-        $stmt = null;
-
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId, $start, $end]);
-
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $this->clearPendingResults($stmt);
-
-            return is_array($rows) ? $rows : [];
-        } catch (PDOException $e) {
-            error_log($procedure . ': ' . $e->getMessage());
-
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
-
-            return null;
-        }
-    }
-
-    private function clearPendingResults(PDOStatement $stmt): void
-    {
-        try {
-            while ($stmt->nextRowset()) {
-                // Consume cualquier conjunto de resultados adicional dejado por CALL.
-            }
-            $stmt->closeCursor();
+            return $this->callProcedure($procedure, [$userId, $start, $end]);
         } catch (Throwable $e) {
-            error_log('Dashboard (liberar resultados PDO): ' . $e->getMessage());
+            return null;
         }
-    }
-
-    private function resolveConnection(): PDO
-    {
-        if ($this->connection instanceof PDO) {
-            return $this->connection;
-        }
-
-        $envFile = dirname(__DIR__, 2) . '/config/env.php';
-        if (!function_exists('app_env') && is_file($envFile)) {
-            require_once $envFile;
-        }
-
-        $host     = (string) self::readEnv('DB_HOST', '127.0.0.1');
-        $port     = (int) self::readEnv('DB_PORT', 3306);
-        $user     = (string) self::readEnv('DB_USER', 'root');
-        $password = (string) self::readEnv('DB_PASS', '');
-        $database = (string) self::readEnv('DB_NAME', 'finanzas_personales');
-
-        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
-
-        try {
-            $this->connection = new PDO($dsn, $user, $password, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
-
-            return $this->connection;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            throw new \RuntimeException('Error al conectar con la base de datos mediante PDO.', (int) $e->getCode(), $e);
-        }
-    }
-
-    private static function readEnv(string $key, mixed $default = null): mixed
-    {
-        if (function_exists('app_env')) {
-            return app_env($key, $default);
-        }
-
-        $value = getenv($key);
-        if ($value === false) {
-            $value = $_ENV[$key] ?? $_SERVER[$key] ?? false;
-        }
-
-        if ($value === false || $value === null || $value === '') {
-            return $default;
-        }
-
-        return $value;
     }
 }

@@ -4,23 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
-use PDOException;
-use PDOStatement;
 use Throwable;
 
 /**
  * Modelo POO (PDO) para autenticación, registro y gestión de usuarios.
  */
-class UserModel
+class UserModel extends BaseModel
 {
-    private ?PDO $connection;
-
-    public function __construct(?PDO $connection = null)
-    {
-        $this->connection = $connection;
-    }
-
     /**
      * Obtiene datos públicos del usuario por su ID (sin contraseña).
      *
@@ -28,7 +18,7 @@ class UserModel
      */
     public function findById(int $id): ?array
     {
-        return $this->callSingleRow('CALL sp_obtener_usuario_por_id(?)', [$id], 'consulta del perfil');
+        return $this->safeCallProcedureOne('sp_obtener_usuario_por_id', [$id]);
     }
 
     /**
@@ -38,7 +28,7 @@ class UserModel
      */
     public function findByEmail(string $email): ?array
     {
-        return $this->callSingleRow('CALL sp_obtener_usuario_por_email(?)', [$email], 'consulta por correo');
+        return $this->safeCallProcedureOne('sp_obtener_usuario_por_email', [$email]);
     }
 
     /**
@@ -48,7 +38,7 @@ class UserModel
      */
     public function findCredentialsById(int $id): ?array
     {
-        return $this->callSingleRow('CALL sp_obtener_credenciales_usuario(?)', [$id], 'consulta de credenciales');
+        return $this->safeCallProcedureOne('sp_obtener_credenciales_usuario', [$id]);
     }
 
     /**
@@ -56,7 +46,7 @@ class UserModel
      */
     public function isEmailInUse(string $email, int $excludedId): bool
     {
-        $row = $this->callSingleRow('CALL sp_correo_en_uso(?, ?)', [$email, $excludedId], 'verificación de correo');
+        $row = $this->safeCallProcedureOne('sp_correo_en_uso', [$email, $excludedId]);
 
         if ($row === null) {
             return true;
@@ -71,20 +61,10 @@ class UserModel
     public function create(string $name, string $email, string $plainPassword): bool
     {
         $hash = password_hash($plainPassword, PASSWORD_BCRYPT);
-        $pdo  = $this->resolveConnection();
-        $stmt = null;
 
         try {
-            $stmt = $pdo->prepare('CALL sp_registrar_usuario(?, ?, ?)');
-            $ok   = $stmt->execute([$name, $email, $hash]);
-            $this->clearPendingResults($stmt);
-
-            return $ok;
-        } catch (PDOException $e) {
-            error_log('No se pudo registrar el usuario: ' . $e->getMessage());
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
+            return $this->callProcedureExecute('sp_registrar_usuario', [$name, $email, $hash]);
+        } catch (Throwable $e) {
             return false;
         }
     }
@@ -98,20 +78,9 @@ class UserModel
             ? password_hash($newPassword, PASSWORD_BCRYPT)
             : null;
 
-        $pdo  = $this->resolveConnection();
-        $stmt = null;
-
         try {
-            $stmt = $pdo->prepare('CALL sp_actualizar_usuario(?, ?, ?, ?)');
-            $ok   = $stmt->execute([$id, $name, $email, $hash]);
-            $this->clearPendingResults($stmt);
-
-            return $ok;
-        } catch (PDOException $e) {
-            error_log('No se pudo actualizar el usuario: ' . $e->getMessage());
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
+            return $this->callProcedureExecute('sp_actualizar_usuario', [$id, $name, $email, $hash]);
+        } catch (Throwable $e) {
             return false;
         }
     }
@@ -121,97 +90,23 @@ class UserModel
      */
     public function delete(int $id): bool
     {
-        $row = $this->callSingleRow('CALL sp_eliminar_usuario(?)', [$id], 'eliminación del usuario');
+        $row = $this->safeCallProcedureOne('sp_eliminar_usuario', [$id]);
 
         return (int) ($row['eliminados'] ?? 0) === 1;
     }
 
     /**
+     * Ejecuta un procedimiento almacenado que devuelve una fila y retorna null si ocurre un error.
+     *
      * @param array<int, mixed> $params
      * @return array<string, mixed>|null
      */
-    private function callSingleRow(string $sql, array $params, string $context): ?array
+    private function safeCallProcedureOne(string $procedureName, array $params): ?array
     {
-        $pdo  = $this->resolveConnection();
-        $stmt = null;
-
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute($params);
-
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $this->clearPendingResults($stmt);
-
-            return is_array($row) ? $row : null;
-        } catch (PDOException $e) {
-            error_log("Error en {$context}: " . $e->getMessage());
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
+            return $this->callProcedureOne($procedureName, $params);
+        } catch (Throwable $e) {
             return null;
         }
-    }
-
-    private function clearPendingResults(PDOStatement $stmt): void
-    {
-        try {
-            while ($stmt->nextRowset()) {
-                // Consume cualquier conjunto de resultados adicional dejado por CALL.
-            }
-            $stmt->closeCursor();
-        } catch (Throwable $e) {
-            error_log('UserModel (liberar resultados PDO): ' . $e->getMessage());
-        }
-    }
-
-    private function resolveConnection(): PDO
-    {
-        if ($this->connection instanceof PDO) {
-            return $this->connection;
-        }
-
-        $envFile = dirname(__DIR__, 2) . '/config/env.php';
-        if (!function_exists('app_env') && is_file($envFile)) {
-            require_once $envFile;
-        }
-
-        $host     = (string) self::readEnv('DB_HOST', '127.0.0.1');
-        $port     = (int) self::readEnv('DB_PORT', 3306);
-        $user     = (string) self::readEnv('DB_USER', 'root');
-        $password = (string) self::readEnv('DB_PASS', '');
-        $database = (string) self::readEnv('DB_NAME', 'finanzas_personales');
-
-        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
-
-        try {
-            $this->connection = new PDO($dsn, $user, $password, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
-
-            return $this->connection;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            throw new \RuntimeException('Error al conectar con la base de datos mediante PDO.', (int) $e->getCode(), $e);
-        }
-    }
-
-    private static function readEnv(string $key, mixed $default = null): mixed
-    {
-        if (function_exists('app_env')) {
-            return app_env($key, $default);
-        }
-
-        $value = getenv($key);
-        if ($value === false) {
-            $value = $_ENV[$key] ?? $_SERVER[$key] ?? false;
-        }
-
-        if ($value === false || $value === null || $value === '') {
-            return $default;
-        }
-
-        return $value;
     }
 }

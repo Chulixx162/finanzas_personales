@@ -7,7 +7,7 @@ namespace App\Services;
 use App\Core\App;
 use App\Core\Auth;
 use App\Core\Session;
-use App\Entities\User;
+use App\Entities\Usuario;
 use App\Models\UserModel;
 use Throwable;
 
@@ -37,7 +37,7 @@ class AuthService
     /**
      * Autentica al usuario por correo y contraseña e inicia la sesión segura.
      *
-     * @return array{ok: bool, redirect: string, user: ?User}
+     * @return array{ok: bool, redirect: string, user: ?Usuario}
      */
     public function login(string $emailInput, string $password, bool $remember = false): array
     {
@@ -57,11 +57,12 @@ class AuthService
             return ['ok' => false, 'redirect' => 'views/auth/login.php?error=credenciales', 'user' => null];
         }
 
-        $user = User::fromArray($row);
-        Auth::login($user->getId(), $user->getName(), $user->getEmail());
+        $user   = Usuario::fromArray($row);
+        $userId = (int) $user->getIdUsuario();
+        Auth::login($userId, $user->getNombre(), $user->getCorreo());
 
         if ($remember) {
-            $this->createRememberCookie($user->getId(), (string) $row['contrasena']);
+            $this->createRememberCookie($userId, $user->getContrasena());
         } else {
             $this->forgetRememberCookie();
         }
