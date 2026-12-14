@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\RubroQuotaService;
 use DateTimeImmutable;
 use Throwable;
 
@@ -144,57 +145,15 @@ class BudgetHistoryModel extends BaseModel
      */
     public function getMaxMonthlyAllocated(int $userId, ?DateTimeImmutable $today = null): float
     {
-        $sql = '
-            SELECT r.monto_proyectado, r.fecha_inicio, r.fecha_fin
-            FROM rubros r
-            INNER JOIN categorias c ON c.id_categoria = r.id_categoria
-            WHERE c.id_usuario = ?
-        ';
-
-        $rubros = [];
-
         try {
-            $rows = $this->query($sql, [$userId]);
+            $rubroModel   = new RubroModel($this->database, $this->connection);
+            $quotaService = new RubroQuotaService($rubroModel);
+            $quota        = $quotaService->getQuota($userId);
 
-            foreach ($rows as $row) {
-                $ini = $this->monthIndex((string) $row['fecha_inicio']);
-                $fin = $this->monthIndex((string) $row['fecha_fin']);
-                if ($ini === null || $fin === null) {
-                    continue;
-                }
-
-                $rubros[] = [
-                    'ini'   => $ini,
-                    'fin'   => $fin,
-                    'monto' => (float) $row['monto_proyectado'],
-                ];
-            }
+            return $quotaService->maxAllocated($quota, $quotaService->currentMonth($today));
         } catch (Throwable $e) {
             return 0.0;
         }
-
-        $now          = $today ?? new DateTimeImmutable('today');
-        $currentMonth = ((int) $now->format('Y') * 12) + ((int) $now->format('n')) - 1;
-        $max          = 0.0;
-
-        foreach ($rubros as $a) {
-            if ($a['fin'] < $currentMonth) {
-                continue;
-            }
-
-            $month = max($a['ini'], $currentMonth);
-            $sum   = 0.0;
-
-            foreach ($rubros as $r) {
-                if ($r['ini'] <= $month && $month <= $r['fin']) {
-                    $sum += $r['monto'];
-                }
-            }
-
-            $max = max($max, $sum);
-        }
-
-        return $max;
     }
 
     /**
@@ -355,20 +314,5 @@ class BudgetHistoryModel extends BaseModel
         } catch (Throwable $e) {
             return [];
         }
-    }
-
-    /**
-     * Convierte una fecha `YYYY-MM...` en un índice entero absoluto de mes para comparar rangos.
-     *
-     * @param string $date Cadena de fecha que inicia con `YYYY-MM`.
-     * @return int|null Índice de mes calculado o null si el formato no coincide.
-     */
-    private function monthIndex(string $date): ?int
-    {
-        if (preg_match('/^(\d{4})-(\d{2})/', $date, $m) !== 1) {
-            return null;
-        }
-
-        return ((int) $m[1] * 12) + ((int) $m[2] - 1);
     }
 }
