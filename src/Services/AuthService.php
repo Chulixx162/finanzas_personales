@@ -7,23 +7,61 @@ namespace App\Services;
 use App\Core\App;
 use App\Core\Auth;
 use App\Core\Session;
-use App\Entities\User;
+use App\Entities\Usuario;
 use App\Models\UserModel;
 use Throwable;
 
 /**
- * Servicio POO para autenticación, registro, cierre de sesión, control de inactividad y cookie Recordarme.
+ * Servicio POO para autenticación, registro, cierre de sesión, control de inactividad y cookie «Recordarme».
+ *
+ * Centraliza la validación de formularios y credenciales, la gestión de sesión segura
+ * mediante Auth y Session, la firma/verificación HMAC-SHA256 de cookies persistentes
+ * y el envío de correos de bienvenida.
  */
 class AuthService
 {
+    /**
+     * Nombre de la cookie persistente «Recordarme».
+     *
+     * @var string
+     */
     public const REMEMBER_COOKIE = 'recordarme';
+
+    /**
+     * Cantidad de días de vigencia de la cookie «Recordarme».
+     *
+     * @var int
+     */
     public const REMEMBER_DAYS   = 30;
 
+    /**
+     * Modelo de persistencia y consulta de usuarios.
+     *
+     * @var UserModel
+     */
     private UserModel $users;
+
+    /**
+     * Servicio de correo electrónico para envíos de bienvenida.
+     *
+     * @var MailService|null
+     */
     private ?MailService $mailService;
-    /** @var callable|null */
+
+    /**
+     * Callback opcional para el envío personalizado de correos (útil en pruebas).
+     *
+     * @var callable|null
+     */
     private $mailer;
 
+    /**
+     * Inicializa el servicio de autenticación con sus dependencias opcionales.
+     *
+     * @param UserModel|null   $users       Modelo de usuarios (por defecto instancia nueva).
+     * @param callable|null    $mailer      Callback personalizado para envío de correo de bienvenida.
+     * @param MailService|null $mailService Servicio SMTP de correo (se instancia bajo demanda si es null).
+     */
     public function __construct(
         ?UserModel $users = null,
         ?callable $mailer = null,
@@ -37,7 +75,15 @@ class AuthService
     /**
      * Autentica al usuario por correo y contraseña e inicia la sesión segura.
      *
-     * @return array{ok: bool, redirect: string, user: ?User}
+     * Normaliza el correo, valida campos obligatorios y formato de email,
+     * verifica la contraseña contra el hash almacenado con password_verify(),
+     * registra la sesión en Auth::login() y crea o elimina la cookie «Recordarme».
+     *
+     * @param string $emailInput Correo electrónico ingresado por el usuario.
+     * @param string $password   Contraseña en texto plano ingresada en el formulario.
+     * @param bool   $remember   Indica si se debe emitir la cookie persistente «Recordarme».
+     * @return array{ok: bool, redirect: string, user: ?Usuario} Resultado de la autenticación, ruta de redirección y entidad Usuario.
+     * @throws \Random\RandomException Si falla la generación criptográfica de la clave HMAC al crear la cookie.
      */
     public function login(string $emailInput, string $password, bool $remember = false): array
     {
@@ -57,11 +103,12 @@ class AuthService
             return ['ok' => false, 'redirect' => 'views/auth/login.php?error=credenciales', 'user' => null];
         }
 
-        $user = User::fromArray($row);
-        Auth::login($user->getId(), $user->getName(), $user->getEmail());
+        $user   = Usuario::fromArray($row);
+        $userId = (int) $user->getIdUsuario();
+        Auth::login($userId, $user->getNombre(), $user->getCorreo());
 
         if ($remember) {
-            $this->createRememberCookie($user->getId(), (string) $row['contrasena']);
+            $this->createRememberCookie($userId, $user->getContrasena());
         } else {
             $this->forgetRememberCookie();
         }
@@ -70,7 +117,9 @@ class AuthService
     }
 
     /**
-     * Cierra la sesión actual, olvida la cookie Recordarme y envía cabeceras privadas.
+     * Cierra la sesión actual, olvida la cookie «Recordarme» y envía cabeceras privadas.
+     *
+     * @return string Ruta relativa de redirección tras el cierre de sesión.
      */
     public function logout(): string
     {
@@ -84,7 +133,16 @@ class AuthService
     /**
      * Registra un nuevo usuario y envía correo de bienvenida si el servicio SMTP está configurado.
      *
-     * @return array{ok: bool, redirect: string}
+     * Valida nombre no vacío (mínimo 2 caracteres), formato de correo electrónico,
+     * longitud mínima de contraseña (8 caracteres) y coincidencia con su confirmación,
+     * aceptación de términos, unicidad del correo en BD y persistencia del registro.
+     *
+     * @param string $nameInput     Nombre completo ingresado por el usuario.
+     * @param string $emailInput    Correo electrónico ingresado por el usuario.
+     * @param string $password      Contraseña en texto plano.
+     * @param string $confirm       Confirmación de contraseña.
+     * @param bool   $acceptedTerms Indica si el usuario aceptó los términos y condiciones.
+     * @return array{ok: bool, redirect: string} Estado del registro y ruta de redirección con el código de resultado.
      */
     public function register(
         string $nameInput,
@@ -94,7 +152,7 @@ class AuthService
         bool $acceptedTerms
     ): array {
         $name  = trim($nameInput);
-        $email = trim($emailInput);
+        $email = strtolower(trim($emailInput));
 
         if ($name === '' || strlen($name) < 2) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=nombre_invalido'];
@@ -128,7 +186,13 @@ class AuthService
     /**
      * Evalúa el estado actual de la sesión o renueva la actividad en keepalive.
      *
-     * @return array{statusCode: int, payload: array<string, mixed>}
+     * Verifica tiempo restante de inactividad y autenticación activa en Auth::check().
+     * Cuando la acción es 'keepalive', exige método HTTP POST y actualiza la marca
+     * de actividad mediante Session::touchActivity().
+     *
+     * @param string $action Acción solicitada ('status' o 'keepalive').
+     * @param string $method Método HTTP de la petición actual.
+     * @return array{statusCode: int, payload: array<string, mixed>} Código HTTP y carga JSON de estado de sesión.
      */
     public function sessionStatus(string $action = 'status', string $method = 'GET'): array
     {
@@ -162,7 +226,13 @@ class AuthService
     }
 
     /**
-     * Obtiene o genera la clave HMAC para firmar cookies Recordarme.
+     * Obtiene o genera la clave HMAC para firmar cookies «Recordarme».
+     *
+     * Prioriza la variable de entorno APP_KEY, luego el archivo storage/app.key
+     * y en última instancia genera y persiste una clave aleatoria de 256 bits.
+     *
+     * @return string Clave secreta empleada para la firma HMAC.
+     * @throws \Random\RandomException Si falla random_bytes() al generar una nueva clave.
      */
     public function rememberKey(): string
     {
@@ -186,6 +256,15 @@ class AuthService
         return $generated;
     }
 
+    /**
+     * Genera la firma HMAC-SHA256 vinculada al usuario, expiración y huella de contraseña.
+     *
+     * @param int    $userId       Identificador del usuario.
+     * @param int    $expiresAt    Marca de tiempo Unix de expiración.
+     * @param string $passwordHash Hash de contraseña actual del usuario.
+     * @return string Firma hexadecimal SHA-256 de 64 caracteres.
+     * @throws \Random\RandomException Si es necesario generar la clave HMAC y falla random_bytes().
+     */
     public function signRememberCookie(int $userId, int $expiresAt, string $passwordHash): string
     {
         $fingerprint = hash('sha256', $passwordHash);
@@ -193,6 +272,14 @@ class AuthService
         return hash_hmac('sha256', $userId . '|' . $expiresAt . '|' . $fingerprint, $this->rememberKey());
     }
 
+    /**
+     * Crea y envía la cookie persistente «Recordarme» firmada para el usuario.
+     *
+     * @param int    $userId       Identificador del usuario autenticado.
+     * @param string $passwordHash Hash de contraseña actual del usuario.
+     * @return void
+     * @throws \Random\RandomException Si falla la generación de la clave HMAC al firmar.
+     */
     public function createRememberCookie(int $userId, string $passwordHash): void
     {
         $expiresAt = time() + self::REMEMBER_DAYS * 86400;
@@ -202,9 +289,15 @@ class AuthService
     }
 
     /**
-     * Valida una cookie Recordarme y devuelve el usuario si es auténtica.
+     * Valida una cookie «Recordarme» y devuelve el usuario si es auténtica.
      *
-     * @return array<string, mixed>|null
+     * Comprueba el formato del token, vigencia temporal, existencia del usuario
+     * y validez de la firma en tiempo constante (hash_equals). Si es válida,
+     * rota la cookie extendiendo su expiración; si falla, la invalida.
+     *
+     * @param string|null $cookieValue Valor crudo de la cookie (si es null se lee de $_COOKIE).
+     * @return array<string, mixed>|null Datos del usuario autenticado o null si la cookie es inválida/expirada.
+     * @throws \Random\RandomException Si falla la generación de la clave HMAC al verificar o rotar la cookie.
      */
     public function authenticateRememberCookie(?string $cookieValue = null): ?array
     {
@@ -242,6 +335,11 @@ class AuthService
         return $user;
     }
 
+    /**
+     * Elimina la cookie «Recordarme» del navegador si se encuentra presente.
+     *
+     * @return void
+     */
     public function forgetRememberCookie(): void
     {
         if (isset($_COOKIE[self::REMEMBER_COOKIE])) {
@@ -249,6 +347,13 @@ class AuthService
         }
     }
 
+    /**
+     * Emite la cookie «Recordarme» con atributos de seguridad (HttpOnly, SameSite=Lax y Secure en HTTPS).
+     *
+     * @param string $value     Valor serializado del token o cadena vacía para revocar.
+     * @param int    $expiresAt Marca de tiempo Unix de expiración.
+     * @return void
+     */
     private function setRememberCookie(string $value, int $expiresAt): void
     {
         if (headers_sent()) {
@@ -268,6 +373,16 @@ class AuthService
         ]);
     }
 
+    /**
+     * Envía el correo de bienvenida mediante el callback inyectado o MailService.
+     *
+     * Registra cualquier excepción en error_log sin interrumpir el flujo de registro.
+     *
+     * @param string $name     Nombre del usuario registrado.
+     * @param string $email    Correo electrónico destino.
+     * @param string $password Contraseña proporcionada al registrarse (pasada al mailer personalizado si existe).
+     * @return void
+     */
     private function sendWelcomeEmail(string $name, string $email, string $password): void
     {
         if ($this->mailer !== null) {

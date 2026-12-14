@@ -20,23 +20,101 @@ use Throwable;
  */
 class MailService
 {
+    /**
+     * Indica si las variables del archivo .env ya fueron cargadas en el ciclo de ejecución.
+     *
+     * @var bool
+     */
     private static bool $envLoaded = false;
 
+    /**
+     * Nombre o IP del servidor SMTP configurado.
+     *
+     * @var string
+     */
     private string $host;
+
+    /**
+     * Puerto TCP del servidor SMTP.
+     *
+     * @var int
+     */
     private int $port;
+
+    /**
+     * Usuario de autenticación SMTP.
+     *
+     * @var string
+     */
     private string $username;
+
+    /**
+     * Contraseña de autenticación SMTP.
+     *
+     * @var string
+     */
     private string $password;
+
+    /**
+     * Esquema de cifrado SMTP resuelto para PHPMailer (SMTPS, STARTTLS o vacío).
+     *
+     * @var string
+     */
     private string $encryption;
+
+    /**
+     * Dirección de correo electrónico remitente por defecto.
+     *
+     * @var string
+     */
     private string $fromAddress;
+
+    /**
+     * Nombre visible del remitente en los correos enviados.
+     *
+     * @var string
+     */
     private string $fromName;
+
+    /**
+     * Tiempo máximo de espera de conexión SMTP en segundos (mínimo 5).
+     *
+     * @var int
+     */
     private int $timeout;
+
+    /**
+     * Nombre de la aplicación utilizado en asuntos y plantillas.
+     *
+     * @var string
+     */
     private string $appName;
+
+    /**
+     * URL base de la aplicación para construir enlaces absolutos.
+     *
+     * @var string
+     */
     private string $appUrl;
+
+    /**
+     * Ruta absoluta al directorio que contiene las plantillas de correo.
+     *
+     * @var string
+     */
     private string $templatesPath;
+
+    /**
+     * Último mensaje de error redactado de forma segura sin credenciales sensibles.
+     *
+     * @var string|null
+     */
     private ?string $lastError = null;
 
     /**
      * Inicializa la configuración SMTP a partir de las variables de entorno.
+     *
+     * @param string|null $templatesPath Ruta personalizada de plantillas (por defecto views/emails).
      */
     public function __construct(?string $templatesPath = null)
     {
@@ -62,6 +140,13 @@ class MailService
 
     /**
      * Envía el correo electrónico de bienvenida tras el registro de un usuario.
+     *
+     * Sanitiza el nombre en una sola línea para evitar inyección de cabeceras, construye la URL
+     * de inicio de sesión y renderiza las plantillas HTML y texto plano 'welcome'.
+     *
+     * @param string $toEmail  Dirección de correo del destinatario.
+     * @param string $userName Nombre visible del usuario destinatario.
+     * @return bool True si el envío SMTP tuvo éxito; false si falló la validación o el transporte.
      */
     public function sendWelcomeEmail(string $toEmail, string $userName): bool
     {
@@ -87,6 +172,14 @@ class MailService
 
     /**
      * Envía el correo de recuperación de contraseña con el enlace seguro y aviso de expiración.
+     *
+     * Depura saltos de línea del enlace y valida mediante FILTER_VALIDATE_URL antes de renderizar
+     * y despachar las plantillas 'password_reset'.
+     *
+     * @param string $toEmail   Dirección de correo del destinatario.
+     * @param string $userName  Nombre del usuario destinatario.
+     * @param string $resetLink URL absoluta de restablecimiento con el token generado.
+     * @return bool True si el correo fue enviado; false si el enlace es inválido o falla SMTP.
      */
     public function sendPasswordResetEmail(string $toEmail, string $userName, string $resetLink): bool
     {
@@ -118,6 +211,8 @@ class MailService
 
     /**
      * Devuelve el último mensaje de error registrado (sin credenciales sensibles).
+     *
+     * @return string|null Descripción segura del último fallo de envío o null si no hubo errores.
      */
     public function getLastError(): ?string
     {
@@ -127,7 +222,16 @@ class MailService
     /**
      * Renderiza las plantillas HTML y texto plano y ejecuta el envío vía PHPMailer.
      *
-     * @param array<string, mixed> $data
+     * Valida destinatario y parámetros SMTP antes de instanciar PHPMailer; captura cualquier
+     * excepción de transporte o plantilla y la registra sin exponer secretos.
+     *
+     * @param string               $emailType    Identificador lógico del correo para trazabilidad en logs.
+     * @param string               $toEmail      Dirección de correo del destinatario.
+     * @param string               $toName       Nombre del destinatario.
+     * @param string               $subject      Asunto del mensaje (sanitizado en una línea).
+     * @param string               $templateName Nombre base de las plantillas (.html.php y .txt.php).
+     * @param array<string, mixed> $data         Variables inyectadas en el ámbito de las plantillas.
+     * @return bool True si el envío finalizó correctamente; false en caso de error.
      */
     private function sendWithTemplate(
         string $emailType,
@@ -167,7 +271,8 @@ class MailService
     /**
      * Crea y configura una instancia limpia de PHPMailer para envío SMTP en UTF-8.
      *
-     * @throws PHPMailerException
+     * @return PHPMailer Instancia configurada lista para asignar destinatario, asunto y cuerpo.
+     * @throws PHPMailerException Si falla la configuración de remitente u opciones de PHPMailer.
      */
     private function createConfiguredMailer(): PHPMailer
     {
@@ -196,7 +301,9 @@ class MailService
     /**
      * Valida que el destinatario tenga un formato de correo válido.
      *
-     * @throws RuntimeException
+     * @param string $toEmail Dirección de correo electrónico a validar.
+     * @return void
+     * @throws RuntimeException Si la dirección está vacía o no cumple FILTER_VALIDATE_EMAIL.
      */
     private function assertValidRecipient(string $toEmail): void
     {
@@ -208,7 +315,8 @@ class MailService
     /**
      * Valida que los parámetros SMTP mínimos estén configurados antes de conectar.
      *
-     * @throws RuntimeException
+     * @return void
+     * @throws RuntimeException Si falta host, puerto válido, credenciales o remitente válido.
      */
     private function assertSmtpConfigured(): void
     {
@@ -228,8 +336,11 @@ class MailService
     /**
      * Renderiza un archivo de plantilla PHP en un ámbito aislado.
      *
-     * @param array<string, mixed> $data
-     * @throws RuntimeException
+     * @param string               $filename Nombre del archivo de plantilla dentro de $templatesPath.
+     * @param array<string, mixed> $data     Variables extraídas con EXTR_SKIP para la plantilla.
+     * @return string Contenido renderizado de la plantilla.
+     * @throws RuntimeException Si no existe el archivo de plantilla solicitado.
+     * @throws Throwable        Si ocurre una excepción al evaluar la plantilla PHP.
      */
     private function renderTemplateFile(string $filename, array $data): string
     {
@@ -260,6 +371,10 @@ class MailService
 
     /**
      * Traduce MAIL_ENCRYPTION al esquema aceptado por PHPMailer.
+     *
+     * @param string $configured Valor crudo de MAIL_ENCRYPTION.
+     * @param int    $port       Puerto SMTP configurado (465 infiere SMTPS por defecto).
+     * @return string Constante de cifrado de PHPMailer o cadena vacía si el cifrado está desactivado.
      */
     private function resolveEncryption(string $configured, int $port): string
     {
@@ -280,6 +395,9 @@ class MailService
 
     /**
      * Construye una URL absoluta para enlaces incluidos en correos.
+     *
+     * @param string $path Ruta relativa dentro de la aplicación.
+     * @return string URL absoluta (o relativa al root si APP_URL no está configurada).
      */
     private function buildAppUrl(string $path): string
     {
@@ -298,6 +416,9 @@ class MailService
 
     /**
      * Elimina saltos de línea para prevenir inyección en cabeceras/asuntos.
+     *
+     * @param string $value Cadena original recibida.
+     * @return string Cadena depurada en una única línea.
      */
     private function sanitizeSingleLine(string $value): string
     {
@@ -306,6 +427,12 @@ class MailService
 
     /**
      * Registra el fallo de envío en error_log y ManejadorErrores sin exponer contraseñas.
+     *
+     * @param string         $emailType Tipo de correo que falló.
+     * @param string         $toEmail   Correo del destinatario afectado.
+     * @param Throwable      $exception Excepción capturada durante la validación o envío.
+     * @param PHPMailer|null $mailer    Instancia de PHPMailer para extraer ErrorInfo si existe.
+     * @return void
      */
     private function logError(
         string $emailType,
@@ -346,6 +473,9 @@ class MailService
 
     /**
      * Oculta cualquier aparición accidental de la contraseña SMTP en mensajes de error.
+     *
+     * @param string $message Mensaje de error original.
+     * @return string Mensaje con la contraseña reemplazada por '***'.
      */
     private function redactSecrets(string $message): string
     {
@@ -358,6 +488,8 @@ class MailService
 
     /**
      * Carga el archivo .env del proyecto una sola vez cuando aún no está cargado.
+     *
+     * @return void
      */
     private static function ensureEnvLoaded(): void
     {
@@ -374,6 +506,11 @@ class MailService
 
     /**
      * Lee una variable de entorno respetando prioridad: proceso (Docker) > .env > valor por defecto.
+     *
+     * @param string $key        Nombre de la variable de entorno.
+     * @param mixed  $default    Valor por defecto si la variable no está definida.
+     * @param bool   $allowEmpty Indica si debe aceptarse una cadena vacía como valor válido.
+     * @return mixed Valor resuelto de la variable o $default.
      */
     private static function envValue(string $key, mixed $default = null, bool $allowEmpty = false): mixed
     {

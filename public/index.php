@@ -445,7 +445,7 @@ if ($logueado) {
                         <h3>Arquitectura y backend</h3>
                         <ul>
                             <li>PHP organizado en modelos, controladores y vistas.</li>
-                            <li>Acceso a MySQL con mysqli y sentencias preparadas.</li>
+                            <li>Acceso a MySQL con PDO, arquitectura POO (PSR-4) y sentencias preparadas.</li>
                             <li>Composer: phpdotenv para la configuración y PHPMailer para recuperar la contraseña.</li>
                         </ul>
                     </article>

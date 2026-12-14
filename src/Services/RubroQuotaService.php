@@ -9,11 +9,24 @@ use DateTimeImmutable;
 
 /**
  * Cálculo y validación del cupo mensual del presupuesto frente a los rubros asignados.
+ *
+ * Evalúa la superposición temporal de rubros por meses calendario para garantizar que
+ * la suma proyectada en ningún mes vigente exceda el presupuesto mensual del usuario.
  */
 class RubroQuotaService
 {
+    /**
+     * Modelo de rubros para consultar presupuesto del usuario y rangos asignados.
+     *
+     * @var RubroModel
+     */
     private RubroModel $model;
 
+    /**
+     * Inicializa el servicio de cupo de rubros.
+     *
+     * @param RubroModel|null $model Modelo de rubros (por defecto instancia nueva).
+     */
     public function __construct(?RubroModel $model = null)
     {
         $this->model = $model ?? new RubroModel();
@@ -21,6 +34,11 @@ class RubroQuotaService
 
     /**
      * Convierte una fecha 'YYYY-MM-DD' en índice entero de mes (año * 12 + mes).
+     *
+     * Valida formato prefijado 'YYYY-MM-DD' y existencia real de la fecha en calendario.
+     *
+     * @param string $date Fecha en formato 'YYYY-MM-DD'.
+     * @return int|null Índice entero de mes o null si la fecha no es válida.
      */
     public function monthIndex(string $date): ?int
     {
@@ -37,6 +55,9 @@ class RubroQuotaService
 
     /**
      * Índice del mes actual (o el de la fecha dada).
+     *
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional.
+     * @return int Índice entero del mes (año * 12 + mes).
      */
     public function currentMonth(?DateTimeImmutable $today = null): int
     {
@@ -47,6 +68,9 @@ class RubroQuotaService
 
     /**
      * Formatea un monto en pesos colombianos.
+     *
+     * @param float|int|string $value Valor numérico a formatear.
+     * @return string Monto formateado con prefijo '$' y separadores de miles.
      */
     public function formatPesos(float|int|string $value): string
     {
@@ -56,7 +80,9 @@ class RubroQuotaService
     /**
      * Obtiene el presupuesto mensual del usuario y sus rubros mapeados a rangos de meses.
      *
-     * @return array{presupuesto: ?float, rubros: array<int, array{ini: int, fin: int, monto: float}>}
+     * @param int $userId         Identificador del usuario autenticado.
+     * @param int $excludeRubroId Identificador de un rubro a excluir del cálculo (útil al editar).
+     * @return array{presupuesto: ?float, rubros: array<int, array{ini: int, fin: int, monto: float}>} Presupuesto vigente y rubros normalizados por índice mensual.
      */
     public function getQuota(int $userId, int $excludeRubroId = 0): array
     {
@@ -86,7 +112,11 @@ class RubroQuotaService
     /**
      * Cupo disponible para asignar en el rango [ini, fin] sin exceder el presupuesto mensual.
      *
-     * @param array{presupuesto: ?float, rubros: array<int, array{ini: int, fin: int, monto: float}>} $quota
+     * @param array{presupuesto: ?float, rubros: array<int, array{ini: int, fin: int, monto: float}>} $quota      Estructura de presupuesto y rubros del usuario.
+     * @param int                                                                                      $startMonth Índice mensual de inicio del periodo evaluado.
+     * @param int                                                                                      $endMonth   Índice mensual de fin del periodo evaluado.
+     * @param int|null                                                                                 $fromMonth  Mes mínimo desde el cual aplicar control de cupo (por defecto mes actual).
+     * @return float Cupo máximo disponible para el rango (INF si todo el rango es anterior a $fromMonth).
      */
     public function available(array $quota, int $startMonth, int $endMonth, ?int $fromMonth = null): float
     {
@@ -121,7 +151,9 @@ class RubroQuotaService
     /**
      * Máximo asignado por los rubros en algún mes desde el mes actual en adelante.
      *
-     * @param array{presupuesto: ?float, rubros: array<int, array{ini: int, fin: int, monto: float}>} $quota
+     * @param array{presupuesto: ?float, rubros: array<int, array{ini: int, fin: int, monto: float}>} $quota     Estructura de presupuesto y rubros del usuario.
+     * @param int|null                                                                                 $fromMonth Mes mínimo a considerar (por defecto mes actual).
+     * @return float Monto máximo acumulado simultáneamente en un mes vigente o futuro.
      */
     public function maxAllocated(array $quota, ?int $fromMonth = null): float
     {
@@ -151,7 +183,17 @@ class RubroQuotaService
      * Valida que crear o editar un rubro no exceda el cupo mensual del presupuesto.
      * Devuelve null si es válido o el mensaje de error descriptivo si supera el cupo.
      *
-     * @param array<string, mixed>|null $currentRubro
+     * Verifica validez de fechas (inicio <= fin), permite reducciones o acotamientos de un
+     * rubro existente, exige presupuesto mensual definido y comprueba que el monto no supere
+     * el cupo disponible del periodo.
+     *
+     * @param int                       $userId       Identificador del usuario autenticado.
+     * @param float                     $amount       Monto proyectado a asignar al rubro.
+     * @param string                    $startDate    Fecha de inicio en formato 'YYYY-MM-DD'.
+     * @param string                    $endDate      Fecha de fin en formato 'YYYY-MM-DD'.
+     * @param array<string, mixed>|null $currentRubro Datos actuales del rubro si se trata de una edición.
+     * @param int|null                  $fromMonth    Mes base de control opcional.
+     * @return string|null Mensaje de error de validación o null si el cupo es válido.
      */
     public function validateAgainstBudget(
         int $userId,
@@ -203,7 +245,9 @@ class RubroQuotaService
     /**
      * Calcula el estado general del cupo mensual del usuario para la vista.
      *
-     * @return array{presupuesto: ?float, asignado: float, disponible: float, porcentaje: float, alcanzado: bool}
+     * @param int      $userId     Identificador del usuario autenticado.
+     * @param int|null $monthIndex Índice mensual a evaluar (por defecto el mes actual).
+     * @return array{presupuesto: ?float, asignado: float, disponible: float, porcentaje: float, alcanzado: bool} Resumen numérico y porcentual del cupo.
      */
     public function getQuotaStatus(int $userId, ?int $monthIndex = null): array
     {
@@ -232,7 +276,8 @@ class RubroQuotaService
     /**
      * Mensaje explicativo cuando se alcanza el 100 % del presupuesto mensual asignado.
      *
-     * @param array{presupuesto: ?float, asignado: float} $status
+     * @param array{presupuesto: ?float, asignado: float} $status Estado actual del cupo obtenido de getQuotaStatus().
+     * @return string Mensaje informativo formateado con los montos asignados y presupuestados.
      */
     public function limitReachedMessage(array $status): string
     {
@@ -245,7 +290,8 @@ class RubroQuotaService
     /**
      * Porcentaje gastado respecto al monto proyectado del rubro.
      *
-     * @param array<string, mixed> $rubro
+     * @param array<string, mixed> $rubro Fila del rubro con claves 'monto_proyectado' y 'total_gastos'.
+     * @return float Porcentaje de ejecución redondeado a 1 decimal.
      */
     public function usagePercentage(array $rubro): float
     {
@@ -262,7 +308,9 @@ class RubroQuotaService
     /**
      * Genera el JSON de cupo consumido por public/js/rubros.js en crear/editar.
      *
-     * @param array<string, mixed>|null $currentRubro
+     * @param int                       $userId       Identificador del usuario autenticado.
+     * @param array<string, mixed>|null $currentRubro Datos del rubro en edición (para excluirlo del cálculo base).
+     * @return string Cadena JSON con presupuesto, rubros activos, mes actual y datos del rubro editado.
      */
     public function buildFrontendQuotaJson(int $userId, ?array $currentRubro = null): string
     {

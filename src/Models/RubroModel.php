@@ -4,29 +4,25 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
-use PDOException;
+use Throwable;
 
 /**
  * Modelo POO (PDO) para CRUD de rubros, totales de movimientos y consulta de cupo presupuestal.
+ *
+ * Opera sobre las tablas `rubros`, `categorias`, `movimientos` y `usuarios`.
  */
-class RubroModel
+class RubroModel extends BaseModel
 {
-    private ?PDO $connection;
-
-    public function __construct(?PDO $connection = null)
-    {
-        $this->connection = $connection;
-    }
-
     /**
-     * Lista todos los rubros del usuario con su categoría y totales de ingresos/gastos.
+     * Lista todos los rubros del usuario con su categoría y totales acumulados de ingresos y gastos.
      *
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `rubros`, `categorias` y `movimientos`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array<string, mixed>> Lista de rubros ordenados por categoría y nombre.
      */
     public function findAllByUser(int $userId): array
     {
-        $pdo = $this->resolveConnection();
         $sql = "
             SELECT
                 r.id_rubro,
@@ -54,26 +50,23 @@ class RubroModel
         ";
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            return is_array($rows) ? $rows : [];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->query($sql, [$userId]);
+        } catch (Throwable $e) {
             return [];
         }
     }
 
     /**
-     * Obtiene un rubro por su ID verificando pertenencia al usuario.
+     * Obtiene un rubro por su ID verificando que pertenezca al usuario.
      *
-     * @return array<string, mixed>|null
+     * Consulta las tablas `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a consultar.
+     * @return array<string, mixed>|null Datos del rubro o null si no existe o no pertenece al usuario.
      */
     public function findById(int $userId, int $rubroId): ?array
     {
-        $pdo = $this->resolveConnection();
         $sql = '
             SELECT r.id_rubro, r.id_categoria, r.nombre, r.monto_proyectado, r.fecha_inicio, r.fecha_fin
             FROM rubros r
@@ -82,43 +75,43 @@ class RubroModel
         ';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$rubroId, $userId]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            return is_array($row) ? $row : null;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->queryOne($sql, [$rubroId, $userId]);
+        } catch (Throwable $e) {
             return null;
         }
     }
 
     /**
-     * Obtiene las categorías del usuario para poblar selectores.
+     * Obtiene las categorías del usuario ordenadas alfabéticamente para poblar selectores.
      *
-     * @return array<int, array{id_categoria: int|string, nombre: string}>
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array{id_categoria: int|string, nombre: string}> Lista de categorías del usuario.
      */
     public function getCategoriesForSelect(int $userId): array
     {
-        $pdo = $this->resolveConnection();
         $sql = 'SELECT id_categoria, nombre FROM categorias WHERE id_usuario = ? ORDER BY nombre ASC';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            return is_array($rows) ? $rows : [];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->query($sql, [$userId]);
+        } catch (Throwable $e) {
             return [];
         }
     }
 
     /**
      * Crea un nuevo rubro validando que la categoría pertenezca al usuario.
+     *
+     * Inserta en la tabla `rubros` comprobando propiedad en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría asociada.
+     * @param string $name Nombre del rubro.
+     * @param float $projectedAmount Monto proyectado para el rubro.
+     * @param string $startDate Fecha de inicio de vigencia (`YYYY-MM-DD`).
+     * @param string $endDate Fecha de fin de vigencia (`YYYY-MM-DD`).
+     * @return bool True si se insertó exactamente un registro; false en caso contrario o error.
      */
     public function create(
         int $userId,
@@ -128,7 +121,6 @@ class RubroModel
         string $startDate,
         string $endDate
     ): bool {
-        $pdo = $this->resolveConnection();
         $sql = '
             INSERT INTO rubros (id_categoria, nombre, monto_proyectado, fecha_inicio, fecha_fin)
             SELECT c.id_categoria, ?, ?, ?, ?
@@ -137,20 +129,25 @@ class RubroModel
         ';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$name, $projectedAmount, $startDate, $endDate, $categoryId, $userId]);
-            $affected = $stmt->rowCount();
-            $stmt->closeCursor();
-
-            return $affected === 1;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->executeAffected($sql, [$name, $projectedAmount, $startDate, $endDate, $categoryId, $userId]) === 1;
+        } catch (Throwable $e) {
             return false;
         }
     }
 
     /**
-     * Actualiza un rubro existente perteneciente al usuario.
+     * Actualiza un rubro existente perteneciente al usuario y valida la propiedad de la nueva categoría.
+     *
+     * Consulta la tabla `categorias` y actualiza la tabla `rubros`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a actualizar.
+     * @param int $categoryId Identificador de la categoría asignada.
+     * @param string $name Nuevo nombre del rubro.
+     * @param float $projectedAmount Nuevo monto proyectado.
+     * @param string $startDate Nueva fecha de inicio (`YYYY-MM-DD`).
+     * @param string $endDate Nueva fecha de fin (`YYYY-MM-DD`).
+     * @return bool True si la actualización se realizó correctamente; false en caso contrario o error.
      */
     public function update(
         int $userId,
@@ -166,40 +163,37 @@ class RubroModel
             return false;
         }
 
-        $pdo = $this->resolveConnection();
-
-        // Verifica también que la nueva categoría pertenezca al usuario.
-        $catStmt = $pdo->prepare('SELECT 1 FROM categorias WHERE id_categoria = ? AND id_usuario = ? LIMIT 1');
-        $catStmt->execute([$categoryId, $userId]);
-        $ownsCategory = $catStmt->fetchColumn();
-        $catStmt->closeCursor();
-
-        if ($ownsCategory === false) {
-            return false;
-        }
-
-        $sql = '
-            UPDATE rubros
-            SET id_categoria = ?, nombre = ?, monto_proyectado = ?, fecha_inicio = ?, fecha_fin = ?
-            WHERE id_rubro = ?
-        ';
-
         try {
-            $stmt = $pdo->prepare($sql);
-            $ok   = $stmt->execute([$categoryId, $name, $projectedAmount, $startDate, $endDate, $rubroId]);
-            $stmt->closeCursor();
+            // Verifica también que la nueva categoría pertenezca al usuario.
+            $ownsCategory = $this->queryScalar(
+                'SELECT 1 FROM categorias WHERE id_categoria = ? AND id_usuario = ? LIMIT 1',
+                [$categoryId, $userId]
+            );
 
-            return $ok;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            if ($ownsCategory === null) {
+                return false;
+            }
+
+            $sql = '
+                UPDATE rubros
+                SET id_categoria = ?, nombre = ?, monto_proyectado = ?, fecha_inicio = ?, fecha_fin = ?
+                WHERE id_rubro = ?
+            ';
+
+            return $this->execute($sql, [$categoryId, $name, $projectedAmount, $startDate, $endDate, $rubroId]);
+        } catch (Throwable $e) {
             return false;
         }
     }
 
     /**
-     * Elimina un rubro verificando previamente que no tenga movimientos asociados.
+     * Elimina un rubro verificando previamente su pertenencia y que no tenga movimientos asociados.
      *
-     * @return array{success: bool, message?: string}
+     * Consulta la tabla `movimientos` y elimina en la tabla `rubros`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a eliminar.
+     * @return array{success: bool, message?: string} Resultado de la operación con mensaje descriptivo en caso de fallo.
      */
     public function delete(int $userId, int $rubroId): array
     {
@@ -208,13 +202,8 @@ class RubroModel
             return ['success' => false, 'message' => 'El rubro no existe o no tienes permisos.'];
         }
 
-        $pdo = $this->resolveConnection();
-
         try {
-            $checkStmt = $pdo->prepare('SELECT COUNT(*) AS total FROM movimientos WHERE id_rubro = ?');
-            $checkStmt->execute([$rubroId]);
-            $totalMovs = (int) $checkStmt->fetchColumn();
-            $checkStmt->closeCursor();
+            $totalMovs = (int) ($this->queryScalar('SELECT COUNT(*) AS total FROM movimientos WHERE id_rubro = ?', [$rubroId]) ?? 0);
 
             if ($totalMovs > 0) {
                 return [
@@ -223,110 +212,52 @@ class RubroModel
                 ];
             }
 
-            $delStmt = $pdo->prepare('DELETE FROM rubros WHERE id_rubro = ?');
-            $ok      = $delStmt->execute([$rubroId]);
-            $delStmt->closeCursor();
-
-            if ($ok) {
+            if ($this->execute('DELETE FROM rubros WHERE id_rubro = ?', [$rubroId])) {
                 return ['success' => true];
             }
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+        } catch (Throwable $e) {
+            // El error queda registrado en BaseModel::logError().
         }
 
         return ['success' => false, 'message' => 'Error al procesar la eliminación en la base de datos.'];
     }
 
     /**
-     * Obtiene el presupuesto mensual del usuario y la lista cruda de sus rubros activos (excluyendo uno opcional).
+     * Obtiene el presupuesto mensual del usuario y la lista cruda de sus rubros (excluyendo uno opcional).
      *
-     * @return array{presupuesto: ?float, rawRubros: array<int, array<string, mixed>>}
+     * Consulta las tablas `usuarios`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $excludeRubroId Identificador de un rubro a excluir (por ejemplo, al editarlo; 0 si no aplica).
+     * @return array{presupuesto: ?float, rawRubros: array<int, array<string, mixed>>} Presupuesto mensual vigente y rubros crudos del usuario.
      */
     public function getBudgetAndRubrosRaw(int $userId, int $excludeRubroId = 0): array
     {
-        $pdo        = $this->resolveConnection();
-        $budget     = null;
-        $rawRubros  = [];
+        $budget    = null;
+        $rawRubros = [];
 
         try {
-            $bStmt = $pdo->prepare('SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?');
-            $bStmt->execute([$userId]);
-            $bRow = $bStmt->fetch(PDO::FETCH_ASSOC);
-            $bStmt->closeCursor();
-
-            if (is_array($bRow) && $bRow['presupuesto_mensual'] !== null) {
-                $budget = (float) $bRow['presupuesto_mensual'];
+            $budgetValue = $this->queryScalar('SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?', [$userId]);
+            if ($budgetValue !== null) {
+                $budget = (float) $budgetValue;
             }
 
-            $rStmt = $pdo->prepare('
+            $rawRubros = $this->query(
+                '
                 SELECT r.monto_proyectado, r.fecha_inicio, r.fecha_fin
                 FROM rubros r
                 INNER JOIN categorias c ON c.id_categoria = r.id_categoria
                 WHERE c.id_usuario = ? AND r.id_rubro <> ?
-            ');
-            $rStmt->execute([$userId, $excludeRubroId]);
-            $rows = $rStmt->fetchAll(PDO::FETCH_ASSOC);
-            $rStmt->closeCursor();
-
-            $rawRubros = is_array($rows) ? $rows : [];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+                ',
+                [$userId, $excludeRubroId]
+            );
+        } catch (Throwable $e) {
+            // El error queda registrado en BaseModel::logError().
         }
 
         return [
             'presupuesto' => $budget,
             'rawRubros'   => $rawRubros,
         ];
-    }
-
-    private function resolveConnection(): PDO
-    {
-        if ($this->connection instanceof PDO) {
-            return $this->connection;
-        }
-
-        $envFile = dirname(__DIR__, 2) . '/config/env.php';
-        if (!function_exists('app_env') && is_file($envFile)) {
-            require_once $envFile;
-        }
-
-        $host     = (string) self::readEnv('DB_HOST', '127.0.0.1');
-        $port     = (int) self::readEnv('DB_PORT', 3306);
-        $user     = (string) self::readEnv('DB_USER', 'root');
-        $password = (string) self::readEnv('DB_PASS', '');
-        $database = (string) self::readEnv('DB_NAME', 'finanzas_personales');
-
-        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
-
-        try {
-            $this->connection = new PDO($dsn, $user, $password, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
-
-            return $this->connection;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            throw new \RuntimeException('Error al conectar con la base de datos mediante PDO.', (int) $e->getCode(), $e);
-        }
-    }
-
-    private static function readEnv(string $key, mixed $default = null): mixed
-    {
-        if (function_exists('app_env')) {
-            return app_env($key, $default);
-        }
-
-        $value = getenv($key);
-        if ($value === false) {
-            $value = $_ENV[$key] ?? $_SERVER[$key] ?? false;
-        }
-
-        if ($value === false || $value === null || $value === '') {
-            return $default;
-        }
-
-        return $value;
     }
 }

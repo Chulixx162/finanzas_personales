@@ -6,6 +6,9 @@ namespace App\Services;
 
 /**
  * Servicio POO para listar, resolver y preparar la entrega segura de manuales y anexos.
+ *
+ * Orquesta la presentación de documentos en el perfil de usuario, resuelve modos
+ * de entrega (visor Markdown, visualización inline o descarga) y parsea cabeceras HTTP Range.
  */
 class DocumentService
 {
@@ -26,16 +29,30 @@ class DocumentService
 
     /**
      * Extensiones que pueden visualizarse directamente en el navegador.
+     *
+     * @var array<int, string>
      */
     private const VIEWABLE_EXTENSIONS = ['md', 'pdf', 'sql', 'mp4'];
 
     /**
      * Extensiones que se entregan inline (no Markdown) cuando se solicita modo "ver".
+     *
+     * @var array<int, string>
      */
     private const INLINE_STREAM_EXTENSIONS = ['pdf', 'sql', 'mp4'];
 
+    /**
+     * Catálogo subyacente de documentos y anexos del proyecto.
+     *
+     * @var DocumentCatalog
+     */
     private DocumentCatalog $catalog;
 
+    /**
+     * Inicializa el servicio de documentos con su catálogo.
+     *
+     * @param DocumentCatalog|null $catalog Catálogo de documentos (por defecto instancia nueva).
+     */
     public function __construct(?DocumentCatalog $catalog = null)
     {
         $this->catalog = $catalog ?? new DocumentCatalog();
@@ -43,6 +60,8 @@ class DocumentService
 
     /**
      * Devuelve el catálogo subyacente de documentos.
+     *
+     * @return DocumentCatalog Instancia del catálogo documental.
      */
     public function getCatalog(): DocumentCatalog
     {
@@ -52,7 +71,7 @@ class DocumentService
     /**
      * Devuelve todos los grupos y documentos configurados.
      *
-     * @return array<string, array<string, array{0: string, 1: string, 2: string, 3?: string}>>
+     * @return array<string, array<string, array{0: string, 1: string, 2: string, 3?: string}>> Catálogo agrupado por sección.
      */
     public function all(): array
     {
@@ -62,7 +81,8 @@ class DocumentService
     /**
      * Busca un documento del catálogo por su clave.
      *
-     * @return array{ruta: string, archivo: string, extension: string}|null
+     * @param string $key Clave identificadora del documento en el catálogo.
+     * @return array{ruta: string, archivo: string, extension: string}|null Metadatos del archivo o null si no existe.
      */
     public function find(string $key): ?array
     {
@@ -71,6 +91,9 @@ class DocumentService
 
     /**
      * Devuelve el título legible de un documento del catálogo.
+     *
+     * @param string $key Clave identificadora del documento en el catálogo.
+     * @return string Título descriptivo o cadena vacía si no existe.
      */
     public function title(string $key): string
     {
@@ -92,7 +115,7 @@ class DocumentService
      *     }>>,
      *     total: int,
      *     available: int
-     * }
+     * } Listado agrupado de documentos con estado de disponibilidad y conteos.
      */
     public function listForProfile(): array
     {
@@ -136,7 +159,13 @@ class DocumentService
     /**
      * Resuelve cómo debe entregarse un documento (visor Markdown o descarga/stream directo).
      *
-     * @return array<string, mixed>|null
+     * Valida que la clave no esté vacía y exista en el catálogo, normaliza el modo solicitado
+     * ('ver', 'descargar', 'word', 'pdf') restringiendo exportaciones 'word'/'pdf' a Markdown
+     * y determina Content-Type y Content-Disposition apropiados para la respuesta.
+     *
+     * @param string $key           Clave del documento solicitada por el usuario.
+     * @param string $requestedMode Modo de entrega solicitado ('ver', 'descargar', 'word' o 'pdf').
+     * @return array<string, mixed>|null Instrucción de entrega ('viewer' o 'stream') o null si el documento no existe.
      */
     public function resolveDelivery(string $key, string $requestedMode = 'ver'): ?array
     {
@@ -184,7 +213,12 @@ class DocumentService
     /**
      * Parsea una cabecera HTTP Range (bytes=inicio-fin) para streaming de video MP4.
      *
-     * @return array{valid: bool, start: int, end: int}
+     * Valida sintaxis 'bytes=start-end' (incluyendo rangos sufijo 'bytes=-N' y abiertos 'bytes=N-')
+     * y verifica que el rango sea satisfacible respecto al tamaño total del archivo.
+     *
+     * @param string|null $rangeHeader Valor de la cabecera HTTP Range recibida.
+     * @param int         $totalSize   Tamaño total del archivo en bytes.
+     * @return array{valid: bool, start: int, end: int} Resultado del análisis y límites de byte inclusivos.
      */
     public function parseByteRange(?string $rangeHeader, int $totalSize): array
     {
@@ -217,6 +251,9 @@ class DocumentService
 
     /**
      * Formatea el tamaño de archivo en KB o MB legible.
+     *
+     * @param int $bytes Tamaño del archivo expresado en bytes.
+     * @return string Tamaño formateado con unidad ('KB' o 'MB').
      */
     public function formatReadableSize(int $bytes): string
     {

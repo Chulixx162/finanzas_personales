@@ -10,7 +10,10 @@ namespace App\Core;
 class App
 {
     /**
-     * Ruta raíz del proyecto.
+     * Construye una ruta absoluta a partir del directorio raíz del proyecto.
+     *
+     * @param string $path Ruta relativa opcional respecto a la raíz del proyecto.
+     * @return string Ruta absoluta resultante.
      */
     public static function basePath(string $path = ''): string
     {
@@ -24,7 +27,11 @@ class App
     }
 
     /**
-     * Obtiene una variable de entorno cargada desde .env.
+     * Obtiene una variable de entorno cargada desde .env o del entorno del servidor.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor por defecto si la variable no está definida.
+     * @return mixed Valor de la variable de entorno o el valor por defecto.
      */
     public static function env(string $key, mixed $default = null): mixed
     {

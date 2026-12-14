@@ -16,19 +16,78 @@ use RuntimeException;
  */
 class Database
 {
+    /**
+     * Instancia única compartida de la clase (patrón Singleton).
+     *
+     * @var self|null
+     */
     private static ?self $instance = null;
+
+    /**
+     * Indica si el archivo .env ya fue cargado en el proceso actual.
+     *
+     * @var bool
+     */
     private static bool $envLoaded = false;
 
+    /**
+     * Conexión PDO activa o null si aún no se ha establecido.
+     *
+     * @var PDO|null
+     */
     private ?PDO $connection = null;
+
+    /**
+     * Nombre de host o dirección IP del servidor MySQL.
+     *
+     * @var string
+     */
     private string $host;
+
+    /**
+     * Puerto TCP de conexión al servidor MySQL.
+     *
+     * @var int
+     */
     private int $port;
+
+    /**
+     * Nombre de usuario para autenticar la conexión MySQL.
+     *
+     * @var string
+     */
     private string $user;
+
+    /**
+     * Contraseña del usuario de base de datos.
+     *
+     * @var string
+     */
     private string $password;
+
+    /**
+     * Nombre del esquema o base de datos MySQL.
+     *
+     * @var string
+     */
     private string $database;
+
+    /**
+     * Juego de caracteres utilizado en el DSN de PDO.
+     *
+     * @var string
+     */
     private string $charset;
 
     /**
      * Crea una configuración de conexión tomando los valores de .env si no se indican.
+     *
+     * @param string|null $host Host del servidor MySQL.
+     * @param string|null $user Usuario de la base de datos.
+     * @param string|null $password Contraseña de la base de datos.
+     * @param string|null $database Nombre de la base de datos.
+     * @param int|null $port Puerto de conexión MySQL.
+     * @param string $charset Juego de caracteres de la conexión.
      */
     public function __construct(
         ?string $host = null,
@@ -50,6 +109,8 @@ class Database
 
     /**
      * Devuelve la instancia compartida de Database para evitar abrir múltiples conexiones por petición.
+     *
+     * @return self Instancia única de Database.
      */
     public static function getInstance(): self
     {
@@ -62,6 +123,8 @@ class Database
 
     /**
      * Cierra y reinicia la instancia compartida (útil en pruebas o cambio de configuración).
+     *
+     * @return void
      */
     public static function resetInstance(): void
     {
@@ -74,6 +137,7 @@ class Database
     /**
      * Obtiene la conexión PDO activa (la abre de forma diferida si aún no está conectada).
      *
+     * @return PDO Instancia activa de conexión PDO.
      * @throws RuntimeException Si falla la conexión o la configuración de PDO.
      */
     public function getConnection(): PDO
@@ -111,6 +175,8 @@ class Database
 
     /**
      * Indica si la conexión PDO ya está abierta.
+     *
+     * @return bool True si la instancia mantiene una conexión PDO activa.
      */
     public function isConnected(): bool
     {
@@ -119,6 +185,8 @@ class Database
 
     /**
      * Devuelve el conjunto de caracteres configurado (por defecto utf8mb4).
+     *
+     * @return string Conjunto de caracteres configurado.
      */
     public function getCharset(): string
     {
@@ -127,6 +195,10 @@ class Database
 
     /**
      * Inicia una transacción SQL en la conexión activa.
+     *
+     * @return void
+     * @throws RuntimeException Si no es posible obtener la conexión PDO.
+     * @throws PDOException Si ocurre un error al iniciar la transacción en PDO.
      */
     public function beginTransaction(): void
     {
@@ -135,6 +207,9 @@ class Database
 
     /**
      * Confirma la transacción SQL activa.
+     *
+     * @return void
+     * @throws PDOException Si ocurre un error al confirmar la transacción.
      */
     public function commit(): void
     {
@@ -145,6 +220,9 @@ class Database
 
     /**
      * Revierte la transacción SQL activa.
+     *
+     * @return void
+     * @throws PDOException Si ocurre un error al revertir la transacción.
      */
     public function rollback(): void
     {
@@ -155,6 +233,8 @@ class Database
 
     /**
      * Cierra la conexión PDO activa liberando la referencia.
+     *
+     * @return void
      */
     public function close(): void
     {
@@ -163,6 +243,8 @@ class Database
 
     /**
      * Carga el archivo .env del proyecto una sola vez cuando aún no está cargado.
+     *
+     * @return void
      */
     private static function ensureEnvLoaded(): void
     {
@@ -179,6 +261,11 @@ class Database
 
     /**
      * Lee una variable de entorno respetando prioridad: proceso (Docker) > .env > valor por defecto.
+     *
+     * @param string $key Nombre de la variable de entorno.
+     * @param mixed $default Valor de respaldo cuando no existe o está vacía.
+     * @param bool $allowEmpty Indica si se permite devolver cadenas vacías como valor válido.
+     * @return mixed Valor resuelto de configuración.
      */
     private static function envValue(string $key, mixed $default = null, bool $allowEmpty = false): mixed
     {
@@ -201,6 +288,9 @@ class Database
 
     /**
      * Registra fallos de conexión en el log sin exponer credenciales al usuario final.
+     *
+     * @param PDOException $e Excepción lanzada por PDO durante la conexión.
+     * @return void
      */
     private function logConnectionError(PDOException $e): void
     {

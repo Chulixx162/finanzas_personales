@@ -4,46 +4,37 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use PDO;
-use PDOException;
-use PDOStatement;
 use Throwable;
 
 /**
  * Modelo POO (PDO) para CRUD y validaciones de categorías por usuario.
+ *
+ * Opera sobre la tabla `categorias` e invoca los procedimientos almacenados
+ * `sp_categoria_nombre_existe` y `sp_contar_relaciones_categoria`.
  */
-class CategoryModel
+class CategoryModel extends BaseModel
 {
-    private ?PDO $connection;
-
-    public function __construct(?PDO $connection = null)
-    {
-        $this->connection = $connection;
-    }
-
     /**
      * Lista todas las categorías del usuario ordenadas de la más reciente a la más antigua.
      *
-     * @return array<int, array{id: int, nombre: string, descripcion: string}>
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array{id: int, nombre: string, descripcion: string}> Lista de categorías del usuario.
      */
     public function findAllByUser(int $userId): array
     {
-        $pdo = $this->resolveConnection();
         $sql = 'SELECT id_categoria AS id, nombre, descripcion FROM categorias WHERE id_usuario = ? ORDER BY id_categoria DESC';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
+            $rows = $this->query($sql, [$userId]);
 
             return array_map(static fn(array $row): array => [
                 'id'          => (int) $row['id'],
                 'nombre'      => (string) $row['nombre'],
                 'descripcion' => (string) ($row['descripcion'] ?? ''),
-            ], is_array($rows) ? $rows : []);
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            ], $rows);
+        } catch (Throwable $e) {
             return [];
         }
     }
@@ -51,20 +42,20 @@ class CategoryModel
     /**
      * Obtiene una categoría específica verificando que pertenezca al usuario.
      *
-     * @return array{id: int, nombre: string, descripcion: string}|null
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a consultar.
+     * @return array{id: int, nombre: string, descripcion: string}|null Datos de la categoría o null si no existe.
      */
     public function findById(int $userId, int $categoryId): ?array
     {
-        $pdo = $this->resolveConnection();
         $sql = 'SELECT id_categoria AS id, nombre, descripcion FROM categorias WHERE id_categoria = ? AND id_usuario = ?';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$categoryId, $userId]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
+            $row = $this->queryOne($sql, [$categoryId, $userId]);
 
-            if (!is_array($row)) {
+            if ($row === null) {
                 return null;
             }
 
@@ -73,189 +64,119 @@ class CategoryModel
                 'nombre'      => (string) $row['nombre'],
                 'descripcion' => (string) ($row['descripcion'] ?? ''),
             ];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+        } catch (Throwable $e) {
             return null;
         }
     }
 
     /**
      * Crea una nueva categoría para el usuario.
+     *
+     * Inserta un registro en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param string $name Nombre de la categoría.
+     * @param string $description Descripción de la categoría.
+     * @return bool True si la inserción fue exitosa; false en caso de error.
      */
     public function create(int $userId, string $name, string $description): bool
     {
-        $pdo = $this->resolveConnection();
         $sql = 'INSERT INTO categorias (id_usuario, nombre, descripcion) VALUES (?, ?, ?)';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $ok   = $stmt->execute([$userId, $name, $description]);
-            $stmt->closeCursor();
-
-            return $ok;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->execute($sql, [$userId, $name, $description]);
+        } catch (Throwable $e) {
             return false;
         }
     }
 
     /**
-     * Actualiza el nombre y descripción de una categoría perteneciente al usuario.
+     * Actualiza el nombre y la descripción de una categoría perteneciente al usuario.
+     *
+     * Actualiza la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a actualizar.
+     * @param string $name Nuevo nombre de la categoría.
+     * @param string $description Nueva descripción de la categoría.
+     * @return bool True si la actualización se ejecutó correctamente; false en caso de error.
      */
     public function update(int $userId, int $categoryId, string $name, string $description): bool
     {
-        $pdo = $this->resolveConnection();
         $sql = 'UPDATE categorias SET nombre = ?, descripcion = ? WHERE id_categoria = ? AND id_usuario = ?';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $ok   = $stmt->execute([$name, $description, $categoryId, $userId]);
-            $stmt->closeCursor();
-
-            return $ok;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->execute($sql, [$name, $description, $categoryId, $userId]);
+        } catch (Throwable $e) {
             return false;
         }
     }
 
     /**
      * Elimina una categoría perteneciente al usuario.
+     *
+     * Elimina el registro correspondiente en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a eliminar.
+     * @return bool True si la eliminación se ejecutó correctamente; false en caso de error.
      */
     public function delete(int $userId, int $categoryId): bool
     {
-        $pdo = $this->resolveConnection();
         $sql = 'DELETE FROM categorias WHERE id_categoria = ? AND id_usuario = ?';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $ok   = $stmt->execute([$categoryId, $userId]);
-            $stmt->closeCursor();
-
-            return $ok;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->execute($sql, [$categoryId, $userId]);
+        } catch (Throwable $e) {
             return false;
         }
     }
 
     /**
-     * Indica si el usuario ya tiene otra categoría con ese nombre.
+     * Indica si el usuario ya tiene otra categoría registrada con el mismo nombre.
+     *
+     * Invoca el procedimiento almacenado `sp_categoria_nombre_existe` sobre la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param string $name Nombre de categoría a verificar.
+     * @param int $excludeId ID de categoría a excluir de la búsqueda (útil en edición; 0 para creación).
+     * @return bool True si existe otra categoría con ese nombre; false en caso contrario o error.
      */
     public function nameExists(int $userId, string $name, int $excludeId = 0): bool
     {
-        $pdo  = $this->resolveConnection();
-        $stmt = null;
-
         try {
-            $stmt = $pdo->prepare('CALL sp_categoria_nombre_existe(?, ?, ?)');
-            $stmt->execute([$userId, $name, $excludeId]);
-
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $this->clearPendingResults($stmt);
+            $row = $this->callProcedureOne('sp_categoria_nombre_existe', [$userId, $name, $excludeId]);
 
             return ((int) ($row['total'] ?? 0)) > 0;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
+        } catch (Throwable $e) {
             return false;
         }
     }
 
     /**
-     * Cuenta cuántos rubros y movimientos dependen de la categoría.
+     * Cuenta cuántos rubros y movimientos dependen de la categoría indicada.
      *
-     * @return array{rubros: int, movimientos: int}
+     * Invoca el procedimiento almacenado `sp_contar_relaciones_categoria` sobre `rubros` y `movimientos`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a evaluar.
+     * @return array{rubros: int, movimientos: int} Conteo de rubros y movimientos asociados.
      */
     public function countRelations(int $userId, int $categoryId): array
     {
         $relations = ['rubros' => 0, 'movimientos' => 0];
-        $pdo       = $this->resolveConnection();
-        $stmt      = null;
 
         try {
-            $stmt = $pdo->prepare('CALL sp_contar_relaciones_categoria(?, ?)');
-            $stmt->execute([$userId, $categoryId]);
+            $row = $this->callProcedureOne('sp_contar_relaciones_categoria', [$userId, $categoryId]);
 
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $this->clearPendingResults($stmt);
-
-            if (is_array($row)) {
+            if ($row !== null) {
                 $relations['rubros']      = (int) ($row['rubros'] ?? 0);
                 $relations['movimientos'] = (int) ($row['movimientos'] ?? 0);
             }
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
+        } catch (Throwable $e) {
+            // El error queda registrado en BaseModel::logError().
         }
 
         return $relations;
-    }
-
-    private function clearPendingResults(PDOStatement $stmt): void
-    {
-        try {
-            while ($stmt->nextRowset()) {
-                // Consume cualquier conjunto de resultados adicional dejado por CALL.
-            }
-            $stmt->closeCursor();
-        } catch (Throwable $e) {
-            error_log('CategoryModel (liberar resultados PDO): ' . $e->getMessage());
-        }
-    }
-
-    private function resolveConnection(): PDO
-    {
-        if ($this->connection instanceof PDO) {
-            return $this->connection;
-        }
-
-        $envFile = dirname(__DIR__, 2) . '/config/env.php';
-        if (!function_exists('app_env') && is_file($envFile)) {
-            require_once $envFile;
-        }
-
-        $host     = (string) self::readEnv('DB_HOST', '127.0.0.1');
-        $port     = (int) self::readEnv('DB_PORT', 3306);
-        $user     = (string) self::readEnv('DB_USER', 'root');
-        $password = (string) self::readEnv('DB_PASS', '');
-        $database = (string) self::readEnv('DB_NAME', 'finanzas_personales');
-
-        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
-
-        try {
-            $this->connection = new PDO($dsn, $user, $password, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
-
-            return $this->connection;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            throw new \RuntimeException('Error al conectar con la base de datos mediante PDO.', (int) $e->getCode(), $e);
-        }
-    }
-
-    private static function readEnv(string $key, mixed $default = null): mixed
-    {
-        if (function_exists('app_env')) {
-            return app_env($key, $default);
-        }
-
-        $value = getenv($key);
-        if ($value === false) {
-            $value = $_ENV[$key] ?? $_SERVER[$key] ?? false;
-        }
-
-        if ($value === false || $value === null || $value === '') {
-            return $default;
-        }
-
-        return $value;
     }
 }
