@@ -87,9 +87,13 @@ $catValues = json_encode(array_values($gastosPorCategoria));
             </div>
             <div class="summary-box">
                 <div class="label">Presupuesto Actual</div>
-                <div class="amount <?= $presupuesto >= 0 ? 'amount-neto-pos' : 'amount-neto-neg' ?>">
-                    <?=$moneda($presupuesto) ?>
-                </div>
+                <?php if ($presupuesto !== null): ?>
+                    <div class="amount <?= $presupuesto >= 0 ? 'amount-neto-pos' : 'amount-neto-neg' ?>">
+                        <?= $moneda($presupuesto) ?>
+                    </div>
+                <?php else: ?>
+                    <div class="amount" style="color: #475569; font-size: 14px;">No definido</div>
+                <?php endif; ?>
             </div>
             <div class="summary-box">
                 <div class="label">Presupuesto Restante</div>
@@ -107,9 +111,9 @@ $catValues = json_encode(array_values($gastosPorCategoria));
         <?php if (!empty($filtros['desde']) || !empty($filtros['hasta']) || !empty($filtros['tipo'])): ?>
             <div class="filters-pill">
                 <strong>Filtros aplicados:</strong>
-                <?= !empty($filtros['tipo']) ? 'Tipo: ' . ucfirst($filtros['tipo']) . ' &bull; ' : '' ?>
-                <?= !empty($filtros['desde']) ? 'Desde: ' . date('d/m/Y', strtotime($filtros['desde'])) . ' &bull; ' : '' ?>
-                <?= !empty($filtros['hasta']) ? 'Hasta: ' . date('d/m/Y', strtotime($filtros['hasta'])) : '' ?>
+                <?= !empty($filtros['tipo']) ? 'Tipo: ' . $h(ucfirst((string) $filtros['tipo'])) . ' &bull; ' : '' ?>
+                <?= !empty($filtros['desde']) ? 'Desde: ' . $h(date('d/m/Y', strtotime((string) $filtros['desde']))) . ' &bull; ' : '' ?>
+                <?= !empty($filtros['hasta']) ? 'Hasta: ' . $h(date('d/m/Y', strtotime((string) $filtros['hasta']))) : '' ?>
             </div>
         <?php endif; ?>
 

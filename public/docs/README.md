@@ -19,6 +19,7 @@ aplicación (perfil → *Manuales y anexos*), resuelta mediante [`App\Services\D
 | PAC | [pac.md](pac.md) | Plan de Aseguramiento de Calidad del proyecto. |
 | SRS | [srs.md](srs.md) | Especificación de requisitos de software. |
 | MER | [mer.md](mer.md) | Modelo entidad-relación y diccionario de datos. |
+| Arquitectura POO y UML | [poo_architecture.md](poo_architecture.md) · [PDF](poo_architecture.pdf) | Diagramas UML (clases, capas, flujo) y documentación técnica POO. |
 | Log de errores y sugerencias | [error_log.md](error_log.md) | Registro de errores encontrados y mejoras propuestas. |
 | Instrumentos de calidad | [quality_instruments.md](quality_instruments.md) | Formatos e instrumentos usados para verificar la calidad. |
 | Video del equipo | `public/video/team_presentation.mp4` | Presentación en video del equipo de desarrollo. |
@@ -33,9 +34,12 @@ public/docs/
 ├── pac.md
 ├── srs.md
 ├── mer.md
+├── poo_architecture.md
+├── poo_architecture.pdf
 ├── error_log.md
 ├── quality_instruments.md
 └── img/
+    ├── uml/               ← diagramas UML (clases, núcleo/capas y flujo)
     └── user_manual/       ← capturas del manual de usuario
 ```
 

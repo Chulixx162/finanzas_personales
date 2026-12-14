@@ -9,6 +9,7 @@ use App\Core\Controller;
 use App\Core\Csrf;
 use App\Core\Session;
 use App\Models\ProfileModel;
+use App\Services\AuthService;
 use App\Services\DocumentService;
 use PDOException;
 use Throwable;
@@ -16,6 +17,8 @@ use Throwable;
 /**
  * Controlador POO del perfil de usuario: edición, cambio de contraseña,
  * eliminación de cuenta y listado de documentos de soporte.
+ *
+ * Atiende el adaptador `controllers/profileController.php` y la vista `views/users/profile.php`.
  */
 class ProfileController extends Controller
 {
@@ -34,9 +37,26 @@ class ProfileController extends Controller
         'eliminacion'   => 500,
     ];
 
+    /**
+     * Modelo de acceso a datos de perfil y credenciales del usuario.
+     *
+     * @var ProfileModel
+     */
     private ProfileModel $profileModel;
+
+    /**
+     * Servicio de catálogo documental para mostrar manuales y anexos en el perfil.
+     *
+     * @var DocumentService
+     */
     private DocumentService $documentService;
 
+    /**
+     * Inicializa el controlador con el modelo de perfil y el servicio documental.
+     *
+     * @param ?ProfileModel    $profileModel    Modelo de perfil (opcional, se instancia por defecto).
+     * @param ?DocumentService $documentService Servicio de documentos (opcional, se instancia por defecto).
+     */
     public function __construct(
         ?ProfileModel $profileModel = null,
         ?DocumentService $documentService = null
@@ -47,15 +67,20 @@ class ProfileController extends Controller
 
     /**
      * Procesa la petición actual (POST de acciones o GET de vista) y devuelve los datos
-     * necesarios cuando es incluido por views/users/profile.php.
+     * necesarios cuando es incluido por `views/users/profile.php`.
      *
+     * Ruta/Acción: `GET|POST controllers/profileController.php` o inclusión directa desde `views/users/profile.php`.
+     * Validaciones: exige sesión autenticada mediante {@see ensureAuthenticatedSession()}; si la petición
+     * es POST delega en {@see handlePost()}, y si es acceso directo por GET redirige a la vista del perfil.
+     *
+     * @param bool $isDirectAccess Indica si la petición llegó directamente al controlador en lugar de ser incluida por la vista.
      * @return array{
      *     usuario: array<string, mixed>,
      *     csrf: string,
      *     documentos: array<string, array<int, array<string, mixed>>>,
      *     totalDocs: int,
      *     docsListos: int
-     * }
+     * } Datos del usuario, token CSRF y resumen documental para renderizar el perfil.
      */
     public function handleRequest(bool $isDirectAccess = false): array
     {
@@ -73,7 +98,18 @@ class ProfileController extends Controller
     }
 
     /**
-     * Procesa las acciones POST del perfil (actualizar datos/contraseña o eliminar cuenta).
+     * Procesa las acciones POST del perfil (`actualizar` datos/contraseña o `eliminar` cuenta).
+     *
+     * Ruta/Acción: `POST controllers/profileController.php` con campo `accion=actualizar|eliminar`.
+     * Validaciones:
+     * - Verifica token CSRF mediante {@see verifyCsrf()} (error `'csrf'`, HTTP 403).
+     * - Verifica existencia del usuario en BD mediante {@see ProfileModel::getCredentials()} (cierra sesión si no existe).
+     * - Valida `contrasena_actual` con `password_verify()` (error `'contrasena'`, HTTP 403).
+     * Responsabilidades: despacha hacia {@see updateProfile()} o {@see deleteAccount()} y captura excepciones
+     * SQL de correo duplicado o fallos de persistencia.
+     *
+     * @param int $userId ID del usuario autenticado en sesión.
+     * @return never
      */
     public function handlePost(int $userId): never
     {
@@ -127,10 +163,19 @@ class ProfileController extends Controller
 
     /**
      * Valida la sesión activa, registra actividad y envía cabeceras privadas.
+     *
+     * Validaciones: inicia sesión, verifica {@see Auth::check()} (devolviendo JSON 401 en AJAX o redirigiendo
+     * con {@see Auth::requireAuth()} en navegación normal), actualiza marca de actividad y cabeceras sin caché.
+     *
+     * @return int ID del usuario autenticado.
      */
     private function ensureAuthenticatedSession(): int
     {
         Session::start();
+
+        if (!Auth::check()) {
+            Auth::restoreRememberedSession();
+        }
 
         if (!Auth::check()) {
             if ($this->isAjaxRequest()) {
@@ -149,6 +194,15 @@ class ProfileController extends Controller
 
     /**
      * Actualiza el nombre y opcionalmente la contraseña del usuario autenticado.
+     *
+     * Ruta/Acción: `POST controllers/profileController.php` (`accion=actualizar`).
+     * Validaciones: comprueba que `nombre` tenga entre 2 y 50 caracteres UTF-8 y que `contrasena_nueva`,
+     * si se proporciona, tenga al menos 8 caracteres; conserva el correo almacenado sin permitir alterarlo.
+     * Responsabilidades: persiste cambios vía {@see ProfileModel::updateProfile()}, actualiza datos en sesión,
+     * regenera el ID de sesión si cambió la contraseña y responde JSON (AJAX) o redirige.
+     *
+     * @param int $userId ID del usuario autenticado.
+     * @return never
      */
     private function updateProfile(int $userId): never
     {
@@ -194,7 +248,15 @@ class ProfileController extends Controller
     }
 
     /**
-     * Elimina la cuenta completa (sp_eliminar_usuario) y cierra la sesión de forma segura.
+     * Elimina la cuenta completa (`sp_eliminar_usuario`) y cierra la sesión de forma segura.
+     *
+     * Ruta/Acción: `POST controllers/profileController.php` (`accion=eliminar`).
+     * Validaciones: exige confirmación explícita (`confirmar_eliminacion === 'si'`).
+     * Responsabilidades: ejecuta {@see ProfileModel::deleteAccount()}, destruye la sesión con {@see Auth::logout()}
+     * y responde JSON (AJAX) o redirige al formulario de acceso.
+     *
+     * @param int $userId ID del usuario autenticado.
+     * @return never
      */
     private function deleteAccount(int $userId): never
     {
@@ -204,6 +266,12 @@ class ProfileController extends Controller
 
         if (!$this->profileModel->deleteAccount($userId)) {
             $this->fail('eliminacion');
+        }
+
+        try {
+            (new AuthService())->forgetRememberCookie();
+        } catch (Throwable $e) {
+            // No bloquear el cierre de sesión si falla la limpieza de la cookie auxiliar.
         }
 
         Auth::logout();
@@ -219,15 +287,19 @@ class ProfileController extends Controller
     }
 
     /**
-     * Carga los datos de perfil, token CSRF y documentos para views/users/profile.php.
+     * Carga los datos de perfil, token CSRF y documentos para `views/users/profile.php`.
      *
+     * Validaciones: verifica que el usuario exista en base de datos; si fue eliminado externamente, cierra sesión
+     * y redirige a `views/auth/login.php?error=sesion`.
+     *
+     * @param int $userId ID del usuario autenticado.
      * @return array{
      *     usuario: array<string, mixed>,
      *     csrf: string,
      *     documentos: array<string, array<int, array<string, mixed>>>,
      *     totalDocs: int,
      *     docsListos: int
-     * }
+     * } Datos listos para la vista de perfil.
      */
     private function loadProfileViewData(int $userId): array
     {
@@ -254,6 +326,9 @@ class ProfileController extends Controller
 
     /**
      * Responde un error en formato JSON (AJAX) o mediante redirección tradicional.
+     *
+     * @param string $code Código funcional de error (clave de {@see ERROR_STATUS_MAP}).
+     * @return never
      */
     private function fail(string $code): never
     {
@@ -270,7 +345,9 @@ class ProfileController extends Controller
     /**
      * Descarta salidas previas en búfer y envía una respuesta JSON limpia.
      *
-     * @param array<string, mixed> $payload
+     * @param array<string, mixed> $payload    Estructura de respuesta serializable a JSON.
+     * @param int                  $statusCode Código de estado HTTP.
+     * @return never
      */
     private function respondJsonClean(array $payload, int $statusCode = 200): never
     {
@@ -293,11 +370,22 @@ class ProfileController extends Controller
         exit;
     }
 
+    /**
+     * Determina si la petición HTTP actual fue realizada mediante AJAX (`XMLHttpRequest`).
+     *
+     * @return bool `true` si la cabecera `X-Requested-With` es `XMLHttpRequest`.
+     */
     private function isAjaxRequest(): bool
     {
         return ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest';
     }
 
+    /**
+     * Lee de forma segura un parámetro de cadena desde `$_POST`.
+     *
+     * @param string $key Nombre del campo POST.
+     * @return string Valor del campo o cadena vacía si no existe o no es string.
+     */
     private function postString(string $key): string
     {
         $value = $_POST[$key] ?? '';
@@ -305,6 +393,12 @@ class ProfileController extends Controller
         return is_string($value) ? $value : '';
     }
 
+    /**
+     * Comprueba si una excepción corresponde a una violación de unicidad en base de datos (MySQL 1062 / SQLSTATE 23000).
+     *
+     * @param Throwable $e Excepción capturada durante la persistencia.
+     * @return bool `true` si se trata de un error por clave única duplicada.
+     */
     private function isDuplicateEmailException(Throwable $e): bool
     {
         if (!$e instanceof PDOException) {

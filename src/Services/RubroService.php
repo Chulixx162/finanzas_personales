@@ -8,14 +8,39 @@ use App\Models\RubroModel;
 
 /**
  * Lógica de negocio para listado, creación, edición y eliminación de rubros.
+ *
+ * Coordina la preparación de formularios, validaciones de entrada, control de propiedad
+ * y verificación de cupo mensual mediante RubroQuotaService.
  */
 class RubroService
 {
+    /**
+     * Monto máximo permitido para el valor proyectado de un rubro.
+     *
+     * @var float
+     */
     public const MAX_AMOUNT = 9999999999.99;
 
+    /**
+     * Modelo de persistencia de rubros.
+     *
+     * @var RubroModel
+     */
     private RubroModel $model;
+
+    /**
+     * Servicio de cálculo y validación de cupos mensuales frente al presupuesto.
+     *
+     * @var RubroQuotaService
+     */
     private RubroQuotaService $quotaService;
 
+    /**
+     * Inicializa el servicio de rubros con sus dependencias.
+     *
+     * @param RubroModel|null        $model        Modelo de rubros (por defecto instancia nueva).
+     * @param RubroQuotaService|null $quotaService Servicio de cupos (por defecto instancia ligada a $this->model).
+     */
     public function __construct(?RubroModel $model = null, ?RubroQuotaService $quotaService = null)
     {
         $this->model        = $model ?? new RubroModel();
@@ -25,7 +50,8 @@ class RubroService
     /**
      * Lista los rubros del usuario y el estado de su cupo presupuestal.
      *
-     * @return array{rubros: array<int, array<string, mixed>>, estadoCupo: array<string, mixed>}
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array{rubros: array<int, array<string, mixed>>, estadoCupo: array<string, mixed>} Listado de rubros y estado del cupo mensual.
      */
     public function listWithQuota(int $userId): array
     {
@@ -38,7 +64,8 @@ class RubroService
     /**
      * Prepara categorías y JSON de cupo para el formulario de creación (o redirige si el cupo está al 100%).
      *
-     * @return array{blocked: bool, redirect: ?string, categorias: array<int, array<string, mixed>>, cupoJson: string}
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array{blocked: bool, redirect: ?string, categorias: array<int, array<string, mixed>>, cupoJson: string} Datos del formulario o indicación de bloqueo por cupo agotado.
      */
     public function prepareCreate(int $userId): array
     {
@@ -64,7 +91,11 @@ class RubroService
     /**
      * Prepara categorías, rubro a editar y JSON de cupo para el formulario de edición.
      *
-     * @return array{categorias: array<int, array<string, mixed>>, rubroEdit: ?array<string, mixed>, cupoJson: string}
+     * Valida que el ID recibido sea un entero positivo perteneciente al usuario.
+     *
+     * @param int   $userId Identificador del usuario autenticado.
+     * @param mixed $rawId  Identificador crudo del rubro recibido por parámetro.
+     * @return array{categorias: array<int, array<string, mixed>>, rubroEdit: ?array<string, mixed>, cupoJson: string} Categorías disponibles, registro del rubro y JSON de cupo.
      */
     public function prepareEdit(int $userId, mixed $rawId): array
     {
@@ -81,8 +112,13 @@ class RubroService
     /**
      * Valida cupo presupuestal y crea un rubro nuevo.
      *
-     * @param array<string, mixed> $input
-     * @return array{ok: bool, redirect: string}
+     * Verifica que el cupo mensual no esté agotado, valida ID de categoría positivo,
+     * nombre no vacío, monto proyectado dentro del rango [0, MAX_AMOUNT], fechas no vacías
+     * con orden cronológico y disponibilidad de cupo presupuestal antes de crear en BD.
+     *
+     * @param int                  $userId Identificador del usuario autenticado.
+     * @param array<string, mixed> $input  Datos enviados desde el formulario de creación.
+     * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de redirección.
      */
     public function store(int $userId, array $input): array
     {
@@ -133,8 +169,13 @@ class RubroService
     /**
      * Valida propiedad, cupo presupuestal y actualiza un rubro existente.
      *
-     * @param array<string, mixed> $input
-     * @return array{ok: bool, redirect: string}
+     * Valida IDs enteros positivos, nombre no vacío, monto dentro del rango [0, MAX_AMOUNT],
+     * rango de fechas coherente, pertenencia del rubro al usuario y disponibilidad de cupo
+     * mensual frente al presupuesto.
+     *
+     * @param int                  $userId Identificador del usuario autenticado.
+     * @param array<string, mixed> $input  Datos enviados desde el formulario de edición.
+     * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de redirección.
      */
     public function update(int $userId, array $input): array
     {
@@ -198,7 +239,12 @@ class RubroService
     /**
      * Elimina un rubro verificando que no tenga movimientos asociados.
      *
-     * @return array{ok: bool, redirect: string}
+     * Valida que el identificador sea un entero positivo antes de invocar la eliminación
+     * controlada en el modelo.
+     *
+     * @param int   $userId Identificador del usuario autenticado.
+     * @param mixed $rawId  Identificador crudo del rubro a eliminar.
+     * @return array{ok: bool, redirect: string} Resultado de la eliminación y ruta de redirección.
      */
     public function delete(int $userId, mixed $rawId): array
     {

@@ -10,12 +10,33 @@ use App\Services\PasswordResetService;
 
 /**
  * Controlador POO para autenticación, registro, cierre de sesión, sesión activa y recuperación de contraseña.
+ *
+ * Atiende los adaptadores procedurales de entrada en `controllers/`:
+ * `authController.php`, `logoutController.php`, `usersController.php`,
+ * `forgotPasswordController.php`, `resetPasswordController.php` y `sessionController.php`.
  */
 class AuthController
 {
+    /**
+     * Servicio de autenticación, registro y control de sesión.
+     *
+     * @var AuthService
+     */
     private AuthService $authService;
+
+    /**
+     * Servicio para solicitudes y ejecución de restablecimiento de contraseña.
+     *
+     * @var PasswordResetService
+     */
     private PasswordResetService $resetService;
 
+    /**
+     * Inicializa el controlador con las dependencias de autenticación y recuperación.
+     *
+     * @param ?AuthService          $authService  Servicio de autenticación (opcional, se instancia por defecto).
+     * @param ?PasswordResetService $resetService Servicio de restablecimiento de contraseña (opcional, se instancia por defecto).
+     */
     public function __construct(
         ?AuthService $authService = null,
         ?PasswordResetService $resetService = null
@@ -25,8 +46,16 @@ class AuthController
     }
 
     /**
-     * @param array<string, mixed> $post
-     * @return array{ok: bool, redirect: string}
+     * Procesa el inicio de sesión del usuario.
+     *
+     * Ruta/Acción: `POST controllers/authController.php` (si no es POST redirige al formulario de acceso).
+     * Validaciones: exige método HTTP POST, normaliza `email` y `password` como cadenas,
+     * interpreta `remember` y delega la validación de credenciales e inicio de sesión a {@see AuthService::login()}.
+     *
+     * @param array<string, mixed> $post      Datos enviados por formulario (`email`, `password`, `remember`).
+     * @param string               $method    Método HTTP de la petición.
+     * @param bool                 $terminate Indica si debe emitir redirección y terminar la ejecución.
+     * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de destino.
      */
     public function login(array $post, string $method = 'POST', bool $terminate = true): array
     {
@@ -44,7 +73,17 @@ class AuthController
     }
 
     /**
-     * @return array{ok: bool, redirect: string}
+     * Procesa el cierre de sesión seguro del usuario autenticado.
+     *
+     * Ruta/Acción: `POST controllers/logoutController.php`.
+     * Validaciones: exige método HTTP POST; en otro método redirige al dashboard si {@see Auth::check()} es verdadero
+     * o a `public/index.php` en caso contrario.
+     * Responsabilidades: delega la destrucción de sesión a {@see AuthService::logout()} y envía la cabecera
+     * `Clear-Site-Data: "cache"` bajo HTTPS cuando las cabeceras aún no fueron enviadas.
+     *
+     * @param string $method    Método HTTP de la petición.
+     * @param bool   $terminate Indica si debe emitir redirección y terminar la ejecución.
+     * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de destino.
      */
     public function logout(string $method = 'POST', bool $terminate = true): array
     {
@@ -63,8 +102,16 @@ class AuthController
     }
 
     /**
-     * @param array<string, mixed> $post
-     * @return array{ok: bool, redirect: string}
+     * Procesa el registro de una nueva cuenta de usuario.
+     *
+     * Ruta/Acción: `POST controllers/usersController.php`.
+     * Validaciones: exige método HTTP POST, extrae como cadena `name`, `email`, `password` y `confirm`,
+     * verifica presencia de `terms` y delega las reglas de negocio/unicidad a {@see AuthService::register()}.
+     *
+     * @param array<string, mixed> $post      Datos del formulario de registro (`name`, `email`, `password`, `confirm`, `terms`).
+     * @param string               $method    Método HTTP de la petición.
+     * @param bool                 $terminate Indica si debe emitir redirección y terminar la ejecución.
+     * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de destino.
      */
     public function register(array $post, string $method = 'POST', bool $terminate = true): array
     {
@@ -84,8 +131,16 @@ class AuthController
     }
 
     /**
-     * @param array<string, mixed> $post
-     * @return array{ok: bool, redirect: string}
+     * Procesa la solicitud de enlace de recuperación de contraseña.
+     *
+     * Ruta/Acción: `POST controllers/forgotPasswordController.php`.
+     * Validaciones: exige método HTTP POST, extrae `email` y `csrf_token`, y delega la validación CSRF,
+     * búsqueda de usuario y envío de correo a {@see PasswordResetService::requestReset()}.
+     *
+     * @param array<string, mixed> $post      Datos del formulario (`email`, `csrf_token`).
+     * @param string               $method    Método HTTP de la petición.
+     * @param bool                 $terminate Indica si debe emitir redirección y terminar la ejecución.
+     * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de destino.
      */
     public function forgotPassword(array $post, string $method = 'POST', bool $terminate = true): array
     {
@@ -102,8 +157,16 @@ class AuthController
     }
 
     /**
-     * @param array<string, mixed> $post
-     * @return array{ok: bool, redirect: string}
+     * Procesa el restablecimiento de contraseña mediante un token de recuperación.
+     *
+     * Ruta/Acción: `POST controllers/resetPasswordController.php`.
+     * Validaciones: exige método HTTP POST, extrae `token`, `password`, `confirm` y `csrf_token`, y delega
+     * la verificación CSRF, vigencia del token y política de contraseña a {@see PasswordResetService::resetPassword()}.
+     *
+     * @param array<string, mixed> $post      Datos del formulario (`token`, `password`, `confirm`, `csrf_token`).
+     * @param string               $method    Método HTTP de la petición.
+     * @param bool                 $terminate Indica si debe emitir redirección y terminar la ejecución.
+     * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de destino.
      */
     public function resetPassword(array $post, string $method = 'POST', bool $terminate = true): array
     {
@@ -122,8 +185,17 @@ class AuthController
     }
 
     /**
-     * @param array<string, mixed> $query
-     * @return array{statusCode: int, payload: array<string, mixed>}
+     * Expone el endpoint JSON para consultar el estado de la sesión o renovar actividad (ping).
+     *
+     * Ruta/Acción: `GET|POST controllers/sessionController.php?action=status|ping`.
+     * Validaciones: normaliza el parámetro `action` (por defecto `'status'`) y delega la verificación
+     * de sesión activa, expiración y método HTTP a {@see AuthService::sessionStatus()}.
+     * Responsabilidades: envía cabecera `Content-Type: application/json; charset=utf-8`, código HTTP e imprime el JSON.
+     *
+     * @param array<string, mixed> $query     Parámetros de consulta (`action`).
+     * @param string               $method    Método HTTP de la petición.
+     * @param bool                 $terminate Indica si debe finalizar el script tras emitir la respuesta JSON.
+     * @return array{statusCode: int, payload: array<string, mixed>} Código HTTP y carga útil serializada.
      */
     public function sessionEndpoint(array $query, string $method = 'GET', bool $terminate = true): array
     {
@@ -145,7 +217,12 @@ class AuthController
     }
 
     /**
-     * @return array{ok: bool, redirect: string}
+     * Finaliza una acción de controlador ejecutando la redirección HTTP o retornando el resultado en pruebas.
+     *
+     * @param string $destination Ruta relativa de destino.
+     * @param bool   $ok          Indica si la operación resultó exitosa.
+     * @param bool   $terminate   Si es verdadero, envía la cabecera `Location` (o `redirigir()`) y termina la ejecución.
+     * @return array{ok: bool, redirect: string} Resultado y ruta de destino cuando `$terminate` es falso.
      */
     private function finishRedirect(string $destination, bool $ok, bool $terminate): array
     {

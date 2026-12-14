@@ -9,9 +9,18 @@ use DateTimeImmutable;
 
 /**
  * Lógica de negocio para reportes por categoría, verificación contable y exportación CSV/PDF.
+ *
+ * Resuelve y valida rangos de fechas, ejecuta cálculos monetarios en centavos enteros
+ * para evitar errores de redondeo, asigna colores y segmentos porcentuales para gráficos,
+ * contrasta totales agrupados frente a totales directos y genera archivos CSV en UTF-8.
  */
 class CategoryReportService
 {
+    /**
+     * Paleta de colores hexadecimales asignada de forma cíclica a las categorías del reporte.
+     *
+     * @var array<int, string>
+     */
     public const PALETTE = [
         '#6D28D9',
         '#FBBF24',
@@ -25,8 +34,18 @@ class CategoryReportService
         '#64748B',
     ];
 
+    /**
+     * Modelo de consultas agregadas y exportación para reportes por categoría.
+     *
+     * @var CategoryReportModel
+     */
     private CategoryReportModel $model;
 
+    /**
+     * Inicializa el servicio de reportes por categoría.
+     *
+     * @param CategoryReportModel|null $model Modelo de reportes por categoría (por defecto instancia nueva).
+     */
     public function __construct(?CategoryReportModel $model = null)
     {
         $this->model = $model ?? new CategoryReportModel();
@@ -35,7 +54,7 @@ class CategoryReportService
     /**
      * Catálogo de periodos disponibles para filtrar el reporte.
      *
-     * @return array<string, string>
+     * @return array<string, string> Mapa de clave de periodo a etiqueta legible en español.
      */
     public function periods(): array
     {
@@ -51,6 +70,9 @@ class CategoryReportService
 
     /**
      * Valida si un texto representa una fecha real en formato Y-m-d.
+     *
+     * @param string $text Cadena de fecha a validar.
+     * @return bool True si corresponde a una fecha válida en formato exacto YYYY-MM-DD.
      */
     public function isValidDate(string $text): bool
     {
@@ -62,7 +84,15 @@ class CategoryReportService
     /**
      * Convierte un periodo seleccionado en [desde, hasta, error].
      *
-     * @return array{0: string, 1: string, 2: ?string}
+     * Para el modo 'personalizado', valida que ambas fechas estén presentes,
+     * tengan formato Y-m-d válido y que la fecha inicial no sea posterior a la final.
+     *
+     * @param string                 $period    Clave del periodo seleccionado.
+     * @param string                 $fromInput Fecha inicial ingresada para periodo personalizado.
+     * @param string                 $toInput   Fecha final ingresada para periodo personalizado.
+     * @param DateTimeImmutable|null $today     Fecha de referencia opcional para pruebas.
+     * @return array{0: string, 1: string, 2: ?string} Tupla [desde, hasta, mensajeError].
+     * @throws \Exception Si la fecha de referencia no puede procesarse con DateTimeImmutable.
      */
     public function resolvePeriod(string $period, string $fromInput = '', string $toInput = '', ?DateTimeImmutable $today = null): array
     {
@@ -102,6 +132,9 @@ class CategoryReportService
 
     /**
      * Convierte pesos a centavos enteros para evitar imprecisiones de punto flotante.
+     *
+     * @param float $amount Monto decimal en pesos.
+     * @return int Equivalente redondeado en centavos enteros.
      */
     public function toCents(float $amount): int
     {
@@ -111,7 +144,17 @@ class CategoryReportService
     /**
      * Construye todos los datos, totales, segmentos gráficos y verificación contable del reporte.
      *
-     * @return array<string, mixed>
+     * Valida la clave de periodo y rango de fechas, consulta totales agrupados por categoría
+     * y totales directos, calcula saldo proyectado (presupuesto + ingresos - gastos),
+     * porcentajes de gasto, segmentos angulares para gráficos y la tabla de cuadre contable.
+     *
+     * @param int                    $userId      Identificador del usuario autenticado.
+     * @param string                 $periodInput Clave de periodo solicitada (por defecto 'anio_actual').
+     * @param string                 $fromInput   Fecha inicial en formato Y-m-d para rango personalizado.
+     * @param string                 $toInput     Fecha final en formato Y-m-d para rango personalizado.
+     * @param DateTimeImmutable|null $today       Fecha de referencia opcional para pruebas.
+     * @return array<string, mixed> Estructura completa del reporte lista para las vistas y exportaciones.
+     * @throws \Exception Si resolvePeriod() no logra procesar la fecha de referencia.
      */
     public function buildReport(
         int $userId,
@@ -238,8 +281,11 @@ class CategoryReportService
     /**
      * Prepara los movimientos filtrados y el presupuesto vigente para exportación CSV o PDF.
      *
-     * @param array<string, mixed> $rawFilters
-     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float}
+     * Sanitiza los filtros recibidos ('desde', 'hasta', 'tipo') y consulta el modelo.
+     *
+     * @param int                  $userId     Identificador del usuario autenticado.
+     * @param array<string, mixed> $rawFilters Filtros sin sanitizar provenientes de la petición.
+     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float, filtros: array{desde: string, hasta: string, tipo: string}} Movimientos filtrados, presupuesto vigente y filtros normalizados.
      */
     public function getExportData(int $userId, array $rawFilters = []): array
     {
@@ -252,13 +298,16 @@ class CategoryReportService
         return [
             'movimientos'       => $this->model->getMovementsForExport($userId, $filters),
             'presupuestoActual' => $this->model->getUserBudget($userId),
+            'filtros'           => $filters,
         ];
     }
 
     /**
      * Genera el contenido CSV (UTF-8 con BOM y separador ;) de movimientos filtrados.
      *
-     * @param array<int, array<string, mixed>> $movements
+     * @param array<int, array<string, mixed>> $movements Listado de movimientos a exportar.
+     * @return string Contenido completo del archivo CSV listo para descarga.
+     * @throws \RuntimeException Si no se puede inicializar el flujo temporal php://temp en memoria.
      */
     public function generateMovementsCsv(array $movements): string
     {
@@ -291,9 +340,11 @@ class CategoryReportService
     }
 
     /**
-     * Genera el contenido CSV del resumen agrupado por categoría.
+     * Genera el contenido CSV (UTF-8 con BOM y separador ;) del resumen agrupado por categoría.
      *
-     * @param array<int, array<string, mixed>> $reportRows
+     * @param array<int, array<string, mixed>> $reportRows Filas procesadas del reporte por categoría.
+     * @return string Contenido completo del archivo CSV listo para descarga.
+     * @throws \RuntimeException Si no se puede inicializar el flujo temporal php://temp en memoria.
      */
     public function generateCategoryReportCsv(array $reportRows): string
     {

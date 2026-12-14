@@ -24,12 +24,36 @@ use Throwable;
  */
 abstract class BaseModel
 {
+    /**
+     * Gestor de conexión a la base de datos.
+     *
+     * @var Database
+     */
     protected Database $database;
+
+    /**
+     * Conexión PDO activa utilizada por el modelo.
+     *
+     * @var PDO
+     */
     protected PDO $connection;
+
+    /**
+     * Último mensaje de error registrado durante la ejecución del modelo.
+     *
+     * @var string|null
+     */
     protected ?string $lastError = null;
 
     /**
-     * Inyecta Database y/o una instancia PDO por constructor (usa la instancia compartida si se omite).
+     * Inicializa el modelo inyectando el gestor Database y/o una conexión PDO.
+     *
+     * Si se omiten, utiliza la instancia compartida de Database::getInstance().
+     * No ejecuta consultas SQL ni procedimientos almacenados de forma directa.
+     *
+     * @param Database|null $database Instancia opcional del gestor de base de datos.
+     * @param PDO|null $connection Conexión PDO opcional a reutilizar.
+     * @throws Throwable Si falla la inicialización de la instancia de Database o su conexión PDO.
      */
     public function __construct(?Database $database = null, ?PDO $connection = null)
     {
@@ -39,6 +63,10 @@ abstract class BaseModel
 
     /**
      * Devuelve el último mensaje de error registrado por este modelo, si existe.
+     *
+     * No ejecuta consultas SQL ni procedimientos almacenados.
+     *
+     * @return string|null Mensaje del último error registrado o null si no hay errores.
      */
     public function getLastError(): ?string
     {
@@ -47,6 +75,10 @@ abstract class BaseModel
 
     /**
      * Devuelve el gestor de base de datos inyectado.
+     *
+     * No ejecuta consultas SQL ni procedimientos almacenados.
+     *
+     * @return Database Instancia del gestor de base de datos.
      */
     protected function getDatabase(): Database
     {
@@ -55,6 +87,10 @@ abstract class BaseModel
 
     /**
      * Devuelve la conexión PDO activa del modelo.
+     *
+     * No ejecuta consultas SQL ni procedimientos almacenados.
+     *
+     * @return PDO Conexión PDO activa.
      */
     protected function getConnection(): PDO
     {
@@ -62,11 +98,13 @@ abstract class BaseModel
     }
 
     /**
-     * Ejecuta una consulta preparada SELECT y devuelve todas las filas como arreglos asociativos.
+     * Ejecuta una consulta preparada SELECT sobre las tablas o vistas indicadas en $sql
+     * y devuelve todas las filas como arreglos asociativos.
      *
-     * @param array<int|string, mixed> $params
-     * @return array<int, array<string, mixed>>
-     * @throws PDOException|RuntimeException
+     * @param string $sql Sentencia SQL SELECT con marcadores de posición.
+     * @param array<int|string, mixed> $params Parámetros posicionales o nombrados a enlazar.
+     * @return array<int, array<string, mixed>> Lista de filas obtenidas.
+     * @throws PDOException|RuntimeException Si falla la preparación o ejecución de la consulta.
      */
     protected function query(string $sql, array $params = []): array
     {
@@ -86,11 +124,13 @@ abstract class BaseModel
     }
 
     /**
-     * Ejecuta una consulta preparada SELECT y devuelve únicamente la primera fila o null.
+     * Ejecuta una consulta preparada SELECT sobre las tablas o vistas indicadas en $sql
+     * y devuelve únicamente la primera fila o null.
      *
-     * @param array<int|string, mixed> $params
-     * @return array<string, mixed>|null
-     * @throws PDOException|RuntimeException
+     * @param string $sql Sentencia SQL SELECT con marcadores de posición.
+     * @param array<int|string, mixed> $params Parámetros posicionales o nombrados a enlazar.
+     * @return array<string, mixed>|null Primera fila asociativa o null si no hay resultados.
+     * @throws PDOException|RuntimeException Si falla la preparación o ejecución de la consulta.
      */
     protected function queryOne(string $sql, array $params = []): ?array
     {
@@ -110,10 +150,13 @@ abstract class BaseModel
     }
 
     /**
-     * Ejecuta una consulta preparada SELECT y devuelve el valor de la primera columna de la primera fila.
+     * Ejecuta una consulta preparada SELECT sobre las tablas o vistas indicadas en $sql
+     * y devuelve el valor de la primera columna de la primera fila.
      *
-     * @param array<int|string, mixed> $params
-     * @throws PDOException|RuntimeException
+     * @param string $sql Sentencia SQL SELECT con marcadores de posición.
+     * @param array<int|string, mixed> $params Parámetros posicionales o nombrados a enlazar.
+     * @return mixed Valor escalar de la primera columna o null si no hay fila.
+     * @throws PDOException|RuntimeException Si falla la preparación o ejecución de la consulta.
      */
     protected function queryScalar(string $sql, array $params = []): mixed
     {
@@ -127,10 +170,12 @@ abstract class BaseModel
     }
 
     /**
-     * Ejecuta una sentencia preparada de escritura (INSERT, UPDATE, DELETE).
+     * Ejecuta una sentencia preparada de escritura (INSERT, UPDATE, DELETE) sobre las tablas indicadas en $sql.
      *
-     * @param array<int|string, mixed> $params
-     * @throws PDOException|RuntimeException
+     * @param string $sql Sentencia SQL de escritura con marcadores de posición.
+     * @param array<int|string, mixed> $params Parámetros posicionales o nombrados a enlazar.
+     * @return bool True si la sentencia se ejecutó correctamente.
+     * @throws PDOException|RuntimeException Si falla la preparación o ejecución de la sentencia.
      */
     protected function execute(string $sql, array $params = []): bool
     {
@@ -149,10 +194,13 @@ abstract class BaseModel
     }
 
     /**
-     * Ejecuta una sentencia preparada de escritura y devuelve el número de filas afectadas.
+     * Ejecuta una sentencia preparada de escritura sobre las tablas indicadas en $sql
+     * y devuelve el número de filas afectadas.
      *
-     * @param array<int|string, mixed> $params
-     * @throws PDOException|RuntimeException
+     * @param string $sql Sentencia SQL de escritura con marcadores de posición.
+     * @param array<int|string, mixed> $params Parámetros posicionales o nombrados a enlazar.
+     * @return int Número de filas afectadas por la operación.
+     * @throws PDOException|RuntimeException Si falla la preparación o ejecución de la sentencia.
      */
     protected function executeAffected(string $sql, array $params = []): int
     {
@@ -171,7 +219,11 @@ abstract class BaseModel
     }
 
     /**
-     * Devuelve el último ID autoincremental insertado en la conexión actual.
+     * Devuelve el último ID autoincremental insertado en la conexión PDO actual.
+     *
+     * No ejecuta consultas SQL ni procedimientos almacenados adicionales.
+     *
+     * @return int Identificador del último registro insertado.
      */
     protected function lastInsertId(): int
     {
@@ -182,9 +234,12 @@ abstract class BaseModel
      * Ejecuta un procedimiento almacenado (CALL sp_...) y devuelve todas sus filas,
      * liberando automáticamente los conjuntos de resultados pendientes.
      *
-     * @param array<int|string, mixed> $params
-     * @return array<int, array<string, mixed>>
-     * @throws InvalidArgumentException|PDOException|RuntimeException
+     * Invoca dinámicamente el procedimiento almacenado especificado en $procedureName (prefijo sp_).
+     *
+     * @param string $procedureName Nombre del procedimiento almacenado (debe iniciar con sp_).
+     * @param array<int|string, mixed> $params Parámetros a pasar al procedimiento almacenado.
+     * @return array<int, array<string, mixed>> Filas devueltas por el procedimiento.
+     * @throws InvalidArgumentException|PDOException|RuntimeException Si el nombre es inválido o falla la ejecución.
      */
     protected function callProcedure(string $procedureName, array $params = []): array
     {
@@ -207,9 +262,12 @@ abstract class BaseModel
     /**
      * Ejecuta un procedimiento almacenado (CALL sp_...) y devuelve la primera fila o null.
      *
-     * @param array<int|string, mixed> $params
-     * @return array<string, mixed>|null
-     * @throws InvalidArgumentException|PDOException|RuntimeException
+     * Invoca dinámicamente el procedimiento almacenado especificado en $procedureName (prefijo sp_).
+     *
+     * @param string $procedureName Nombre del procedimiento almacenado (debe iniciar con sp_).
+     * @param array<int|string, mixed> $params Parámetros a pasar al procedimiento almacenado.
+     * @return array<string, mixed>|null Primera fila devuelta o null si no hay resultados.
+     * @throws InvalidArgumentException|PDOException|RuntimeException Si el nombre es inválido o falla la ejecución.
      */
     protected function callProcedureOne(string $procedureName, array $params = []): ?array
     {
@@ -222,8 +280,12 @@ abstract class BaseModel
      * Ejecuta un procedimiento almacenado (CALL sp_...) sin conjunto de resultados de lectura,
      * liberando automáticamente los conjuntos de resultados pendientes.
      *
-     * @param array<int|string, mixed> $params
-     * @throws InvalidArgumentException|PDOException|RuntimeException
+     * Invoca dinámicamente el procedimiento almacenado especificado en $procedureName (prefijo sp_).
+     *
+     * @param string $procedureName Nombre del procedimiento almacenado (debe iniciar con sp_).
+     * @param array<int|string, mixed> $params Parámetros a pasar al procedimiento almacenado.
+     * @return bool True si la llamada al procedimiento finalizó con éxito.
+     * @throws InvalidArgumentException|PDOException|RuntimeException Si el nombre es inválido o falla la ejecución.
      */
     protected function callProcedureExecute(string $procedureName, array $params = []): bool
     {
@@ -245,6 +307,11 @@ abstract class BaseModel
     /**
      * Consume y libera todos los conjuntos de resultados pendientes dejados por un CALL,
      * evitando errores de cursores pendientes en consultas posteriores sobre la misma conexión.
+     *
+     * No ejecuta consultas SQL nuevas; únicamente drena el cursor del statement proporcionado.
+     *
+     * @param PDOStatement|null $stmt Sentencia PDO cuyo cursor y conjuntos pendientes se desean liberar.
+     * @return void
      */
     protected function clearPendingResults(?PDOStatement $stmt = null): void
     {
@@ -264,12 +331,14 @@ abstract class BaseModel
     }
 
     /**
-     * Ejecuta un bloque de operaciones dentro de una transacción con commit/rollback automático.
+     * Ejecuta un bloque de operaciones dentro de una transacción PDO con commit/rollback automático.
+     *
+     * Las tablas o procedimientos involucrados dependen de las operaciones ejecutadas dentro de $callback.
      *
      * @template T
-     * @param callable(): T $callback
-     * @return T
-     * @throws Throwable
+     * @param callable(): T $callback Función anónima o invocable que ejecuta las operaciones transaccionales.
+     * @return T Resultado retornado por $callback.
+     * @throws Throwable Si ocurre cualquier error durante la transacción (se realiza rollback antes de relanzar).
      */
     protected function transaction(callable $callback): mixed
     {
@@ -295,6 +364,12 @@ abstract class BaseModel
 
     /**
      * Registra un error del modelo en error_log y en ManejadorErrores (si está disponible).
+     *
+     * No ejecuta consultas SQL ni procedimientos almacenados.
+     *
+     * @param string $context Nombre del método u operación donde ocurrió el fallo.
+     * @param Throwable|string $error Excepción capturada o mensaje descriptivo del error.
+     * @return void
      */
     protected function logError(string $context, Throwable|string $error): void
     {
@@ -311,10 +386,12 @@ abstract class BaseModel
     }
 
     /**
-     * Prepara, enlaza parámetros con sus tipos PDO y ejecuta una sentencia SQL.
+     * Prepara, enlaza parámetros con sus tipos PDO y ejecuta una sentencia SQL sobre la base de datos.
      *
-     * @param array<int|string, mixed> $params
-     * @throws PDOException|RuntimeException
+     * @param string $sql Sentencia SQL con marcadores de posición.
+     * @param array<int|string, mixed> $params Parámetros posicionales o nombrados a enlazar.
+     * @return PDOStatement Sentencia preparada ya ejecutada.
+     * @throws PDOException|RuntimeException Si la preparación o la ejecución fallan.
      */
     private function prepareAndExecute(string $sql, array $params = []): PDOStatement
     {
@@ -343,7 +420,11 @@ abstract class BaseModel
     /**
      * Enlaza parámetros posicionales o nombrados preservando tipos nativos en PDO.
      *
-     * @param array<int|string, mixed> $params
+     * No ejecuta consultas SQL ni procedimientos almacenados.
+     *
+     * @param PDOStatement $stmt Sentencia PDO preparada.
+     * @param array<int|string, mixed> $params Parámetros a enlazar en la sentencia.
+     * @return void
      */
     private function bindValues(PDOStatement $stmt, array $params): void
     {
@@ -368,6 +449,13 @@ abstract class BaseModel
 
     /**
      * Valida el nombre del procedimiento almacenado (sp_...) y construye la sentencia CALL.
+     *
+     * No ejecuta la llamada directamente; solo genera la sentencia SQL validada.
+     *
+     * @param string $procedureName Nombre del procedimiento almacenado.
+     * @param int $paramCount Cantidad de marcadores de parámetros a generar.
+     * @return string Sentencia SQL CALL preparada con placeholders posicionales.
+     * @throws InvalidArgumentException Si el nombre del procedimiento no cumple el patrón ^sp_[a-zA-Z0-9_]+$.
      */
     private function buildProcedureCallSql(string $procedureName, int $paramCount): string
     {
@@ -385,6 +473,11 @@ abstract class BaseModel
 
     /**
      * Cierra el cursor de la sentencia preparada evitando excepciones secundarias.
+     *
+     * No ejecuta consultas SQL ni procedimientos almacenados.
+     *
+     * @param PDOStatement|null $stmt Sentencia PDO cuyo cursor se cerrará.
+     * @return void
      */
     private function closeStatement(?PDOStatement $stmt): void
     {
