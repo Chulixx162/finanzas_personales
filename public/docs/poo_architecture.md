@@ -256,7 +256,7 @@ flowchart LR
     end
 
     subgraph DBServer["6. Persistencia"]
-        SQL[("MySQL 8 InnoDB\n6 Tablas · 25 SPs · 6 Triggers")]
+        SQL[("MySQL 8 InnoDB\n6 Tablas · 24 SPs · 6 Triggers")]
     end
 
     V -->|"HTTP GET/POST + CSRF"| A

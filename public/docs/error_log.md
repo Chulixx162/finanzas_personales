@@ -512,10 +512,10 @@ taskkill /PID \<PID_NUMERO\> /F
 ## 3. Sugerencias Técnicas y Recomendaciones para el Equipo
 Para garantizar que el sistema cumpla con las metas de calidad estipuladas en el PAC (cobertura del 100% de los 81 casos de prueba y 0 defectos críticos/altos abiertos para la entrega), se establecen los siguientes lineamientos:
 
-1.  **Centralización del Middleware de Seguridad:** Implementar un script maestro (ej. seguridad.php) que se incluya en el encabezado de cada página. Este script debe unificar la verificación de sesión, el control de expiración de 30 minutos (RNF-05) y el saneamiento básico de datos.
+1.  **Centralización de la Seguridad en `App\Core`:** Mantener centralizada la verificación de sesión, la expiración por inactividad de 30 minutos (RNF-05) y la validación CSRF en `App\Core\Session`, `App\Core\Auth` y `App\Core\Csrf` (expuestos mediante `config/session.php` para adaptadores), evitando lógica duplicada en vistas o controladores.
 
-2.  **Transacciones SQL en Operaciones Compuestas:** En operaciones que afecten múltiples tablas (como eliminar un presupuesto que desvincula rubros y actualiza gastos), utilizar transacciones PDO (\$pdo-\>beginTransaction(), \$pdo-\>commit(), \$pdo-\>rollBack()) para prevenir inconsistencias en la base de datos ante eventuales fallos de ejecución.
+2.  **Transacciones SQL en Operaciones Compuestas:** En operaciones que afecten múltiples tablas, utilizar `BaseModel::transaction()` o transacciones PDO (`$pdo->beginTransaction()`, `$pdo->commit()`, `$pdo->rollBack()`) para prevenir inconsistencias en la base de datos ante eventuales fallos de ejecución.
 
-3.  **Estandarización del Entorno Laragon:** Verificar al inicio de cada jornada que los puertos 80 y 3306 estén libres antes de iniciar Laragon. Si se cambia el puerto de MySQL (ejemplo: a 3307), todo el equipo debe actualizar su constante en conexion.php sin subir credenciales personales al repositorio Git.
+3.  **Estandarización del Entorno Laragon:** Verificar al inicio de cada jornada que los puertos 80 y 3306 estén libres antes de iniciar Laragon. Si se cambia el puerto de MySQL (ejemplo: a 3307), cada integrante debe actualizar `DB_PORT` en su archivo local `.env` (leído por `App\Core\Database`) sin subir credenciales personales al repositorio Git.
 
 4.  **Independencia en las Revisiones del Tablero Trello:** Asegurar el cumplimiento estricto del PAC en Trello: el desarrollador asignado a una tarea no puede realizar la revisión ni aprobar los casos de prueba en la columna "En revisión". La comprobación debe ser efectuada por el rol de Tester o Control de Calidad.
