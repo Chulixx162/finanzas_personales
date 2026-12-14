@@ -24,7 +24,7 @@ RUN composer install \
 # ---------- Base común ----------
 FROM php:8.3-apache AS base
 
-RUN docker-php-ext-install mysqli pdo_mysql \
+RUN docker-php-ext-install pdo_mysql \
     && a2enmod rewrite headers remoteip \
     && a2dissite 000-default \
     && rm -rf /var/lib/apt/lists/*

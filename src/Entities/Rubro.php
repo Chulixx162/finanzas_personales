@@ -194,7 +194,7 @@ class Rubro
     {
         $parsed = EntityValidator::parseDateTime($fechaInicio, 'fecha_inicio', true);
 
-        if (isset($this->fechaFin) && $this->fechaFin < $parsed) {
+        if ($this->fechaFin < $parsed) {
             throw new InvalidArgumentException(
                 'La fecha_fin no puede ser anterior a fecha_inicio.'
             );
@@ -224,7 +224,7 @@ class Rubro
     {
         $parsed = EntityValidator::parseDateTime($fechaFin, 'fecha_fin', true);
 
-        if (isset($this->fechaInicio) && $parsed < $this->fechaInicio) {
+        if ($parsed < $this->fechaInicio) {
             throw new InvalidArgumentException(
                 'La fecha_fin no puede ser anterior a fecha_inicio.'
             );

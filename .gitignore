@@ -17,3 +17,8 @@ Thumbs.db
 
 # Logs automáticos de errores (se conserva la carpeta, no el contenido)
 /storage/logs/*.md
+
+# Caché de herramientas de calidad y pruebas
+/.phpunit.result.cache
+/phpunit.xml
+/phpstan.neon

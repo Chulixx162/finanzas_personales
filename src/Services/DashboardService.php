@@ -73,6 +73,7 @@ class DashboardService
         $ingresos    = (float) ($summary['ingresos'] ?? 0);
         $gastos      = (float) ($summary['gastos'] ?? 0);
         $presupuesto = $this->model->getUserBudget($userId);
+        // Fórmula de negocio vigente del proyecto: saldo disponible = presupuesto mensual + ingresos - gastos.
         $saldo       = $presupuesto + $ingresos - $gastos;
 
         $movimientos    = $this->model->getRecentMovements($userId, $monthStart, $monthEnd);

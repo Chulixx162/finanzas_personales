@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Controller;
 use App\Core\Csrf;
 use App\Services\RubroService;
 
@@ -13,7 +14,7 @@ use App\Services\RubroService;
  *
  * Atiende el adaptador `controllers/rubrosController.php` y las vistas en `views/rubros/`.
  */
-class RubroController
+class RubroController extends Controller
 {
     /**
      * Servicio de negocio para rubros, cálculo de cupo disponible y validaciones.
@@ -147,15 +148,7 @@ class RubroController
         }
 
         if ($redirect !== null && $terminate) {
-            if (function_exists('redirigir')) {
-                redirigir($redirect);
-            }
-
-            if (!headers_sent()) {
-                header('Location: /' . ltrim($redirect, '/'));
-            }
-
-            exit;
+            $this->redirect($redirect);
         }
 
         return [

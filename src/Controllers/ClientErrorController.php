@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Core\RateLimiter;
 use ManejadorErrores;
 
 /**
@@ -24,6 +25,37 @@ class ClientErrorController extends Controller
     public const MAX_BYTES = 8192;
 
     /**
+     * Máximo de reportes de error permitidos por IP dentro de la ventana temporal.
+     *
+     * @var int
+     */
+    public const MAX_REQUESTS_PER_WINDOW = 30;
+
+    /**
+     * Ventana de tiempo del limitador de tasa en segundos (1 minuto).
+     *
+     * @var int
+     */
+    public const RATE_WINDOW_SECONDS = 60;
+
+    /**
+     * Limitador de tasa para evitar inundación y rotación abusiva del archivo de logs.
+     *
+     * @var RateLimiter
+     */
+    private RateLimiter $rateLimiter;
+
+    /**
+     * Inicializa el controlador con un limitador de tasa opcional.
+     *
+     * @param RateLimiter|null $rateLimiter Limitador de tasa inyectable para pruebas.
+     */
+    public function __construct(?RateLimiter $rateLimiter = null)
+    {
+        $this->rateLimiter = $rateLimiter ?? new RateLimiter();
+    }
+
+    /**
      * Procesa la petición HTTP actual de reporte de error del cliente y responde en JSON.
      *
      * Ruta/Acción: `POST controllers/clientErrorController.php`.
@@ -40,7 +72,8 @@ class ClientErrorController extends Controller
             method: (string) ($_SERVER['REQUEST_METHOD'] ?? ''),
             origin: (string) ($_SERVER['HTTP_ORIGIN'] ?? $_SERVER['HTTP_REFERER'] ?? ''),
             host: (string) ($_SERVER['HTTP_HOST'] ?? ''),
-            rawBody: $rawBody !== false ? $rawBody : null
+            rawBody: $rawBody !== false ? $rawBody : null,
+            clientIp: (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown')
         );
 
         $this->respondJsonClean($result['status'], $result['payload']);
@@ -53,24 +86,35 @@ class ClientErrorController extends Controller
      * Validaciones:
      * - Método HTTP estrictamente `POST` (405 en caso contrario).
      * - Origen (`HTTP_ORIGIN` o `HTTP_REFERER`) coincidente con `HTTP_HOST` mediante {@see isAllowedOrigin()} (403).
+     * - Límite de tasa por IP (429 si excede `MAX_REQUESTS_PER_WINDOW` por minuto).
      * - Cuerpo no nulo, no vacío y con longitud menor o igual a {@see MAX_BYTES} (400).
      * - Payload JSON decodificable como arreglo asociativo (400).
      * - Recorte de longitud multibyte de campos y extracción exclusiva del path de `pagina` para omitir tokens en query string.
      *
-     * @param string  $method  Método HTTP recibido.
-     * @param ?string $origin  Cabecera `Origin` o `Referer` enviada por el cliente.
-     * @param ?string $host    Cabecera `Host` del servidor.
-     * @param ?string $rawBody Cuerpo crudo de la petición.
+     * @param string  $method   Método HTTP recibido.
+     * @param ?string $origin   Cabecera `Origin` o `Referer` enviada por el cliente.
+     * @param ?string $host     Cabecera `Host` del servidor.
+     * @param ?string $rawBody  Cuerpo crudo de la petición.
+     * @param string  $clientIp Dirección IP del cliente para limitar tasa.
      * @return array{status: int, payload: array<string, mixed>} Código HTTP resultante y respuesta JSON.
      */
-    public function process(string $method, ?string $origin, ?string $host, ?string $rawBody): array
-    {
+    public function process(
+        string $method,
+        ?string $origin,
+        ?string $host,
+        ?string $rawBody,
+        string $clientIp = 'unknown'
+    ): array {
         if (strtoupper($method) !== 'POST') {
             return ['status' => 405, 'payload' => ['ok' => false, 'error' => 'metodo_no_permitido']];
         }
 
         if (!$this->isAllowedOrigin($origin, $host)) {
             return ['status' => 403, 'payload' => ['ok' => false, 'error' => 'origen_no_permitido']];
+        }
+
+        if (!$this->rateLimiter->attempt('client_error|' . $clientIp, self::MAX_REQUESTS_PER_WINDOW, self::RATE_WINDOW_SECONDS)) {
+            return ['status' => 429, 'payload' => ['ok' => false, 'error' => 'demasiadas_peticiones']];
         }
 
         if ($rawBody === null || $rawBody === '' || strlen($rawBody) > self::MAX_BYTES) {
