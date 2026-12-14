@@ -303,33 +303,33 @@ Organización del código (POO). La lógica de negocio se implementa con clases 
 
 ● Database: encapsula la conexión a MySQL y es reutilizada por los modelos.
 
-● SessionManager: encapsula el manejo de $_SESSION y de las cookies de sesión (inicio, expiración y cierre).
+● Session, Auth y Csrf (App\Core): encapsulan el manejo de $_SESSION y de las cookies de sesión (inicio, expiración por inactividad de 30 minutos y cierre), el control de acceso (incluyendo cookie recordarme) y la generación/validación de tokens CSRF.
 
-● MailService: encapsula PHPMailer y la configuración SMTP para el envío de correos (recuperación de contraseña).
+● MailService: encapsula PHPMailer y la configuración SMTP para el envío de correos (bienvenida y recuperación de contraseña).
 
-● DocumentService: gestiona la consulta y descarga de los manuales del sistema.
+● DocumentCatalog y DocumentService: gestionan el catálogo, consulta y descarga segura de los manuales y anexos del sistema.
 
 ● Router: recibe la URL de cada petición y la dirige al controlador y método correspondientes.
 
-● BaseModel (clase abstracta): define las operaciones comunes de acceso a datos mediante consultas preparadas. De ella heredan los modelos UserModel, CategoryModel, RubroModel, TransactionModel, BudgetModel (presupuesto mensual e historial_presupuesto) y PasswordResetModel (tabla recuperacion_contrasena), además de los modelos de consulta del panel de resumen.
+● BaseModel (clase abstracta): define las operaciones comunes de acceso a datos mediante consultas preparadas PDO. De ella heredan los modelos UserModel, CategoryModel, RubroModel, TransactionModel, BudgetHistoryModel (presupuesto mensual e historial_presupuesto), PasswordResetModel (tabla recuperacion_contrasena), ProfileModel, DashboardModel y CategoryReportModel.
 
 ● Movimiento (clase abstracta): define la estructura común de un movimiento financiero y sus métodos abstractos; no puede instanciarse directamente. De ella heredan Ingreso y Gasto.
 
-● Otras entidades: Usuario, Categoria, Rubro, HistorialPresupuesto y RecuperacionContrasena, con sus atributos encapsulados y validados.
+● Otras entidades: Usuario, Categoria, Rubro, HistorialPresupuesto y la clase auxiliar EntityValidator, con sus atributos encapsulados y validados (los tokens de recuperación de contraseña se gestionan mediante PasswordResetModel y PasswordResetService).
 
-● ExportadorInterface (interfaz): define el método exportar(...), implementado por CsvExporter y PdfExporter; la clase ReportExporter los utiliza para generar los reportes.
+● Servicios de negocio y exportación (App\Services): AuthService, PasswordResetService, CategoryService, RubroService, RubroQuotaService, DashboardService, BudgetHistoryService y CategoryReportService encapsulan las reglas de negocio y la exportación de reportes en formato CSV (con BOM UTF-8) y vista imprimible PDF (views/reports/print_pdf.php).
 
-● BaseController (clase abstracta): agrupa las tareas comunes de los controladores (renderizar vistas, responder en JSON y redirigir). De ella heredan AuthController, ProfileController, CategoryController, RubroController, TransactionController, BudgetController y los demás controladores del sistema.
+● Controller (clase abstracta en App\Core): agrupa las tareas comunes de los controladores (renderizar vistas, responder en JSON, redirigir y validar CSRF). De ella heredan TransactionController, ProfileController, DocumentController, PageController, ErrorController y ClientErrorController, mientras que AuthController, CategoryController, RubroController, DashboardController, BudgetHistoryController y CategoryReportController orquestan las peticiones inyectando sus respectivos servicios.
 
 Aplicación de los cuatro pilares de la POO:
 
-● Abstracción: Movimiento, BaseModel y BaseController son clases abstractas que definen lo esencial y obligan a las subclases a implementar los métodos que les corresponden; ExportadorInterface define el contrato de exportación de reportes.
+● Abstracción: Movimiento, BaseModel y Controller son clases abstractas que definen lo esencial y obligan a las subclases a implementar los métodos que les corresponden.
 
-● Encapsulamiento: los atributos de las entidades son privados o protegidos y se validan en el constructor, los getters y los setters; Database, SessionManager y MailService ocultan los detalles de la conexión, de la sesión y del envío de correos.
+● Encapsulamiento: los atributos de las entidades son privados o protegidos y se validan en el constructor, los getters y los setters; Database, Session, Auth, Csrf y MailService ocultan los detalles de la conexión, de la sesión, de la protección CSRF y del envío de correos.
 
-● Herencia: Ingreso y Gasto extienden Movimiento; todos los modelos extienden BaseModel y todos los controladores extienden BaseController.
+● Herencia: Ingreso y Gasto extienden Movimiento; todos los modelos extienden BaseModel y los controladores HTTP con utilidades compartidas extienden Controller.
 
-● Polimorfismo: Ingreso y Gasto implementan de forma distinta los mismos métodos de Movimiento (por ejemplo, obtenerImpactoBalance() devuelve +monto en Ingreso y −monto en Gasto), lo que permite calcular el saldo tratando ambos tipos de manera uniforme, sin condicionales por tipo. Además, CsvExporter y PdfExporter implementan de forma distinta el método exportar() de ExportadorInterface (polimorfismo mediante interfaces).
+● Polimorfismo: Ingreso y Gasto implementan de forma distinta los mismos métodos de Movimiento (getTipo(), getSigno() y calcularImpactoBalance(), que devuelve +monto en Ingreso y −monto en Gasto), lo que permite calcular el saldo tratando ambos tipos de manera uniforme, sin condicionales por tipo.
 
 Las vistas de la capa de presentación no contienen consultas SQL ni reglas de negocio: el enrutador dirige cada petición a su controlador, el controlador usa los modelos y entregan los resultados a las vistas.
 
@@ -339,7 +339,7 @@ El sistema interactúa con el entorno mediante las siguientes interfaces:
 
 ● Interfaz de hardware: funciona en dispositivos convencionales, sin requerir hardware especializado.
 
-● Interfaz de software: el servidor utiliza Apache y PHP provistos por Laragon, y se comunica con MySQL mediante sentencias preparadas y procedimientos almacenados invocados con parámetros (mysqli o PDO), ejecutados desde las clases de acceso a datos. No se integra con APIs de terceros, bancos ni pasarelas de pago; el único servicio externo es el servidor de correo SMTP (mediante PHPMailer), usado para la recuperación de contraseña.
+● Interfaz de software: el servidor utiliza Apache y PHP provistos por Laragon, y se comunica con MySQL mediante sentencias preparadas y procedimientos almacenados invocados con parámetros mediante PDO (pdo_mysql), ejecutados desde las clases de acceso a datos. No se integra con APIs de terceros, bancos ni pasarelas de pago; el único servicio externo es el servidor de correo SMTP (mediante PHPMailer), usado para correos de bienvenida y recuperación de contraseña.
 
 ● Interfaz de comunicaciones: utiliza el protocolo HTTP/HTTPS para la comunicación entre el navegador, el servidor y la base de datos.
 
@@ -435,7 +435,7 @@ Observaciones:
 # 2.3 RESTRICCIONES
 El desarrollo y despliegue del sistema están sujetos a las siguientes limitaciones:
 
-● Restricciones tecnológicas: se desarrolla con PHP 8.0 o superior bajo el paradigma de Programación Orientada a Objetos (POO), sin frameworks, MySQL, HTML y CSS. El acceso a la base de datos se realiza mediante sentencias preparadas (mysqli o PDO) desde las clases de acceso a datos.
+● Restricciones tecnológicas: se desarrolla con PHP 8.0 o superior bajo el paradigma de Programación Orientada a Objetos (POO), sin frameworks, MySQL, HTML y CSS. El acceso a la base de datos se realiza mediante sentencias preparadas PDO (pdo_mysql) desde las clases de acceso a datos.
 
 ● Restricciones de diseño: la base de datos se compone exactamente de seis tablas, con llaves primarias y foráneas e integridad referencial. El presupuesto mensual se almacena en la tabla usuarios; los rubros se almacenan en la tabla rubros, vinculados a una categoría, y son los únicos con monto planificado. Todo movimiento se asocia a un rubro. El historial de cambios del presupuesto se almacena en historial_presupuesto y los tokens de recuperación de contraseña solo se almacenan como hash en recuperacion_contrasena.
 
@@ -472,7 +472,7 @@ A diferencia de las restricciones, estas son condiciones que se espera que se cu
 
 ● Se asume que el gasto real de un rubro se calcula con los movimientos de tipo gasto asociados a ese rubro cuya fecha esté dentro del periodo del rubro.
 
-● Se asume que el equipo donde se ejecuta el sistema tiene instalado Laragon con PHP y las extensiones necesarias para conectarse a MySQL (mysqli o PDO) habilitadas.
+● Se asume que el equipo donde se ejecuta el sistema tiene instalado Laragon con PHP y la extensión necesaria para conectarse a MySQL (pdo_mysql) habilitada.
 
 ## 2.4.2 Dependencias (Dependencies)
 
@@ -525,7 +525,7 @@ Las categorías son propias de cada usuario y existe un solo rol dentro de la ap
 
 ● Servidor web Apache y PHP (con Programación Orientada a Objetos), provistos por Laragon.
 
-● Base de datos MySQL (o MariaDB) accedida mediante mysqli o PDO con sentencias preparadas.
+● Base de datos MySQL (o MariaDB) accedida mediante PDO (pdo_mysql) con sentencias preparadas.
 
 ● Navegadores compatibles: Google Chrome, Mozilla Firefox y Microsoft Edge en sus versiones recientes.
 
@@ -1106,7 +1106,7 @@ ERF-08.6: Generar y exportar reportes por categoría
 
 ● Salida: Reporte en pantalla y archivo descargable en el formato elegido.
 
-● Criterio de Aceptación: El reporte incluye únicamente los movimientos del usuario autenticado en el periodo indicado. El archivo exportado contiene la misma información que se muestra en pantalla. La exportación se realiza mediante las clases CsvExporter y PdfExporter que implementan ExportadorInterface.
+● Criterio de Aceptación: El reporte incluye únicamente los movimientos del usuario autenticado en el periodo indicado. El archivo exportado contiene la misma información que se muestra en pantalla. La exportación en CSV y vista imprimible PDF se gestiona desde CategoryReportService y CategoryReportController (junto con views/reports/print_pdf.php).
 
 RF-09: Seguridad y validación de datos
 
@@ -1128,7 +1128,7 @@ ERF-09.2: Usar sentencias preparadas
 
 ● Salida: Consultas ejecutadas de forma segura.
 
-● Criterio de Aceptación: Ninguna consulta concatena directamente datos del usuario; todas utilizan parámetros (sentencias preparadas o llamadas a procedimientos almacenados con parámetros, mediante mysqli o PDO).
+● Criterio de Aceptación: Ninguna consulta concatena directamente datos del usuario; todas utilizan parámetros (sentencias preparadas o llamadas a procedimientos almacenados con parámetros, mediante PDO).
 
 ERF-09.3: Validar y sanear datos de entrada
 
@@ -1158,7 +1158,7 @@ ERF-09.5: Proteger formularios contra CSRF
 
 ● Salida: Petición procesada o rechazada.
 
-● Criterio de Aceptación: Cada formulario de registro, edición o eliminación incluye un token generado por SessionManager y asociado a la sesión. Si el token falta o no coincide, la petición se rechaza sin modificar datos.
+● Criterio de Aceptación: Cada formulario de registro, edición o eliminación incluye un token generado por App\Core\Csrf y asociado a la sesión. Si el token falta o no coincide, la petición se rechaza sin modificar datos.
 
 RF-10: Consulta de manuales del sistema
 
@@ -1229,7 +1229,7 @@ ERF-10.2: Visualizar y descargar manual
 
 ● RNF-18: Portabilidad del entorno. El sistema debe ejecutarse en Laragon sobre Windows con PHP 8.0 o superior, y poder trasladarse a otro entorno Apache/PHP/MySQL sin cambios en el código, solo en el archivo de configuración de entorno (.env).
 
-● RNF-19: Modularidad y orientación a objetos. El código debe desarrollarse con POO aplicando sus cuatro pilares: abstracción (clases abstractas Movimiento, BaseModel y BaseController, e interfaz ExportadorInterface), encapsulamiento (atributos privados o protegidos con métodos de acceso y validación), herencia (Ingreso y Gasto extienden Movimiento; los modelos y controladores extienden sus clases base) y polimorfismo (Ingreso y Gasto implementan de forma distinta los métodos de Movimiento, y CsvExporter y PdfExporter implementan ExportadorInterface). Debe existir una clase por cada entidad principal, una clase de conexión a la base de datos (Database), una clase de manejo de sesión (SessionManager), una de envío de correos (MailService) y clases de apoyo para validación y cálculos. Cada clase debe ir en su propio archivo, organizarse con namespaces y cargarse automáticamente con el estándar PSR-4 mediante Composer; las credenciales de la base de datos y del correo deben guardarse en un archivo de entorno (.env) fuera del código, manteniéndose separada de las vistas y de los archivos de estilos CSS.
+● RNF-19: Modularidad y orientación a objetos. El código debe desarrollarse con POO aplicando sus cuatro pilares: abstracción (clases abstractas Movimiento, BaseModel y Controller), encapsulamiento (atributos privados o protegidos con métodos de acceso y validación), herencia (Ingreso y Gasto extienden Movimiento; los modelos extienden BaseModel y los controladores base extienden Controller) y polimorfismo (Ingreso y Gasto implementan de forma distinta getTipo(), getSigno() y calcularImpactoBalance() de Movimiento). Debe existir una clase por cada entidad principal, una clase de conexión a la base de datos (Database), clases de manejo de sesión, autenticación y CSRF (Session, Auth y Csrf), una de envío de correos (MailService) y clases de servicios y validación (App\Services y EntityValidator). Cada clase debe ir en su propio archivo, organizarse con namespaces y cargarse automáticamente con el estándar PSR-4 mediante Composer; las credenciales de la base de datos y del correo deben guardarse en un archivo de entorno (.env) fuera del código, manteniéndose separada de las vistas y de los archivos de estilos CSS.
 
 ● RNF-20: Documentación del código. El código debe incluir comentarios en las clases, los métodos y las secciones principales, y el script SQL de creación de la base de datos debe estar documentado.
 

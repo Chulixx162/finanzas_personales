@@ -48,14 +48,14 @@ finanzas_personales/
 ├── controllers/                    # Adaptadores procedurales hacia src/Controllers/
 ├── models/                         # Adaptadores procedurales hacia src/Models/
 ├── database/
-│   └── schema.sql                  # DDL completo: 6 tablas, vista, 25 SP y 6 triggers
+│   └── schema.sql                  # DDL completo: 6 tablas, vista, 24 SP y 6 triggers
 ├── public/
 │   ├── index.php                   # Front Controller público
 │   ├── css/                        # Hojas de estilo modulares
 │   ├── js/                         # Scripts Vanilla JS (gráficos, filtros, error_logger)
 │   ├── img/                        # Recursos gráficos
 │   ├── video/                      # Anexos multimedia
-│   └── docs/                       # Repositorio documental (manuales, SRS, PAC, MER)
+│   └── docs/                       # Repositorio documental (manuales, arquitectura POO + UML, SRS, PAC, MER)
 ├── src/                            # Código fuente POO (namespace raíz App\)
 │   ├── Core/                       # Núcleo transversal (App, Database, Session, Auth, Csrf, Controller, Router)
 │   ├── Entities/                   # Entidades de dominio (Usuario, Categoria, Rubro, Movimiento/Ingreso/Gasto, HistorialPresupuesto)
@@ -108,9 +108,9 @@ En la versión procedural anterior, cada modelo dependía de la variable global 
 | Namespace | Responsabilidad | Clases principales |
 | :--- | :--- | :--- |
 | **`App\Core`** | Infraestructura transversal | `App`, `Database` (PDO), `Session` (expiración 30 min, `HttpOnly`, `SameSite=Lax`), `Auth` (`login`, `logout`, `check`, `requireAuth`), `Csrf` (`token`, `validate`, `inputField`), `Controller` (`render`, `redirect`, `json`, `verifyCsrf`), `Router`. |
-| **`App\Entities`** | Entidades de dominio con encapsulamiento, validaciones y polimorfismo | `EntityValidator`, `Usuario`, `Categoria`, `Rubro`, `Movimiento` (abstracta), `Ingreso`, `Gasto` (`getTipo()`, `getSigno()`, `calcularImpactoBalance()`), `HistorialPresupuesto` (`getDiferencia()`), `User`. |
-| **`App\Models`** | Persistencia PDO y ejecución de SQL / procedimientos almacenados | `BaseModel` (abstracta), `UserModel`, `PasswordResetModel`, `CategoryModel`, `RubroModel`, `DashboardModel`, `BudgetHistoryModel`, `CategoryReportModel`, `ProfileModel`. |
-| **`App\Controllers`** | Recepción de peticiones HTTP/AJAX, validación CSRF/entrada y respuesta | `AuthController`, `CategoryController`, `RubroController`, `DashboardController`, `BudgetHistoryController`, `CategoryReportController`, `ProfileController`, `DocumentController`, `PageController`. |
+| **`App\Entities`** | Entidades de dominio con encapsulamiento, validaciones y polimorfismo | `EntityValidator`, `Usuario`, `Categoria`, `Rubro`, `Movimiento` (abstracta), `Ingreso`, `Gasto` (`getTipo()`, `getSigno()`, `calcularImpactoBalance()`), `HistorialPresupuesto` (`getDiferencia()`). |
+| **`App\Models`** | Persistencia PDO y ejecución de SQL / procedimientos almacenados | `BaseModel` (abstracta), `UserModel`, `PasswordResetModel`, `CategoryModel`, `RubroModel`, `TransactionModel`, `DashboardModel`, `BudgetHistoryModel`, `CategoryReportModel`, `ProfileModel`. |
+| **`App\Controllers`** | Recepción de peticiones HTTP/AJAX, validación CSRF/entrada y respuesta | `AuthController`, `CategoryController`, `RubroController`, `TransactionController`, `DashboardController`, `BudgetHistoryController`, `CategoryReportController`, `ProfileController`, `DocumentController`, `PageController`, `ErrorController`, `ClientErrorController`. |
 | **`App\Services`** | Reglas de negocio, cálculos, correo y gestión documental | `AuthService`, `PasswordResetService`, `CategoryService`, `RubroService`, `RubroQuotaService`, `DashboardService`, `BudgetHistoryService`, `CategoryReportService`, `DocumentCatalog`, `DocumentService`, `MailService`. |
 
 > **Compatibilidad progresiva:** Los archivos en `controllers/*.php` y `models/*.php` actúan como adaptadores ligeros hacia las clases en `src/`, permitiendo que las vistas actuales funcionen sin romper rutas existentes.
@@ -119,7 +119,7 @@ En la versión procedural anterior, cada modelo dependía de la variable global 
 
 ## 4. Modelo de Base de Datos (Consistencia con el MER y `database/schema.sql`)
 
-La base de datos `finanzas_personales` (motor **InnoDB**, codificación `utf8mb4`) está compuesta por **6 tablas**, **1 vista**, **25 procedimientos almacenados** y **6 triggers** definidos en `database/schema.sql`:
+La base de datos `finanzas_personales` (motor **InnoDB**, codificación `utf8mb4`) está compuesta por **6 tablas**, **1 vista**, **24 procedimientos almacenados** y **6 triggers** definidos en `database/schema.sql`:
 
 ### 4.1. Tablas del Modelo Entidad-Relación (6 tablas)
 
@@ -150,10 +150,10 @@ La base de datos `finanzas_personales` (motor **InnoDB**, codificación `utf8mb4
   - `trg_usuarios_au`: registra automáticamente en `historial_presupuesto` cuando cambia `presupuesto_mensual`.
   - `trg_movimientos_bi` / `trg_movimientos_bu`: garantizan `monto > 0`.
   - `trg_rubros_bi` / `trg_rubros_bu`: garantizan `fecha_fin >= fecha_inicio` y `monto_proyectado >= 0`.
-- **Procedimientos almacenados principales (`sp_*`):**
-  - Usuarios y recuperación: `sp_registrar_usuario`, `sp_obtener_usuario_por_id`, `sp_obtener_usuario_por_email`, `sp_obtener_credenciales_usuario`, `sp_correo_en_uso`, `sp_actualizar_usuario`, `sp_actualizar_presupuesto`, `sp_eliminar_usuario`, `sp_crear_token_recuperacion`, `sp_validar_token_recuperacion`, `sp_restablecer_contrasena`.
-  - Categorías, rubros y movimientos: `sp_crear_categoria`, `sp_categoria_nombre_existe`, `sp_contar_relaciones_categoria`, `sp_listar_rubros_usuario`, `sp_eliminar_rubro`, `sp_registrar_movimiento`.
-  - Dashboard y reportes: `sp_balance_usuario`, `sp_dashboard_resumen`, `sp_dashboard_movimientos_recientes`, `sp_dashboard_balance_mensual`, `sp_dashboard_gastos_categoria`, `sp_dashboard_presupuesto_categoria`, `sp_reporte_por_categoria`, `sp_reporte_totales_periodo`.
+- **Procedimientos almacenados (`sp_*`, 24 en total):**
+  - Usuarios y recuperación (11): `sp_registrar_usuario`, `sp_obtener_usuario_por_id`, `sp_obtener_usuario_por_email`, `sp_obtener_credenciales_usuario`, `sp_correo_en_uso`, `sp_actualizar_usuario`, `sp_actualizar_presupuesto`, `sp_eliminar_usuario`, `sp_crear_token_recuperacion`, `sp_validar_token_recuperacion`, `sp_restablecer_contrasena`.
+  - Categorías y rubros (5): `sp_crear_categoria`, `sp_categoria_nombre_existe`, `sp_contar_relaciones_categoria`, `sp_listar_rubros_usuario`, `sp_eliminar_rubro` *(los movimientos se registran y actualizan mediante sentencias preparadas PDO en `TransactionModel`)*.
+  - Dashboard y reportes (8): `sp_balance_usuario`, `sp_dashboard_resumen`, `sp_dashboard_movimientos_recientes`, `sp_dashboard_balance_mensual`, `sp_dashboard_gastos_categoria`, `sp_dashboard_presupuesto_categoria`, `sp_reporte_por_categoria`, `sp_reporte_totales_periodo`.
 
 ---
 
@@ -227,6 +227,7 @@ El contenedor monta la aplicación en el puerto definido por `APP_PORT` (por def
 ## 6. Seguridad y Operación
 
 - **Sesiones y autenticación (`App\Core\Session` / `Auth`):** cookies `HttpOnly` y `SameSite=Lax`, expiración por inactividad de 30 minutos y regeneración de ID al iniciar sesión o cambiar contraseña.
-- **CSRF (`App\Core\Csrf`):** validación con `hash_equals()` en formularios de estado y perfil.
+- **CSRF (`App\Core\Csrf`):** validación con `hash_equals()` en todos los formularios de cambio de estado (autenticación, cierre de sesión, categorías, rubros, movimientos, presupuesto y perfil).
+- **Protección de directorios (`.htaccess`):** Apache bloquea el acceso HTTP directo a `.env`, `src/`, `config/`, `storage/`, `database/`, `vendor/`, `bootstrap.php` y archivos de Composer.
 - **Manejo de errores (`config/error_handler.php` + `ErrorController`):** registra trazas en `storage/logs/error_log.md` con identificador `ERR-AAAAMMDD-XXXXXX` y oculta detalles técnicos cuando `APP_DEBUG=false`.
 - **Gestión documental (`DocumentCatalog` / `DocumentService` / `DocumentController`):** entrega manuales, diagramas y anexos de `public/docs/` únicamente a usuarios con sesión activa.
