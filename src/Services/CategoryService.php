@@ -70,6 +70,7 @@ class CategoryService
             'no_existe'         => ['error', 'La categoría no existe o no tienes permisos sobre ella.'],
             'con_relaciones'    => ['error', 'No se puede eliminar: la categoría tiene rubros o movimientos asociados.'],
             'error_guardar'     => ['error', 'No se pudo guardar la categoría. Inténtalo de nuevo.'],
+            'csrf_invalido'     => ['error', 'La sesión del formulario expiró. Recarga la página e inténtalo de nuevo.'],
         ];
     }
 

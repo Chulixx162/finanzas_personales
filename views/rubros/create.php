@@ -53,6 +53,7 @@ if ($cupoJson === '') {
             <?php else: ?>
                 <form id="createRubroForm" action="../../controllers/rubrosController.php?action=store" method="POST"
                     data-cupo="<?= $h($cupoJson) ?>">
+                    <?= \App\Core\Csrf::inputField() ?>
                     <div class="form-group">
                         <label for="id_categoria">Categoría:</label>
                         <select id="id_categoria" name="id_categoria" required class="custom-select">

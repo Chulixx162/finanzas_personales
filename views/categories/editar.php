@@ -35,6 +35,7 @@ require_once __DIR__ . '/../../controllers/categoriesController.php';
         <div class="card form-card">
             <?php if (!empty($categoriaEdit)): ?>
                 <form action="../../controllers/categoriesController.php?action=update" method="POST" id="editCategoryForm" novalidate>
+                    <?= \App\Core\Csrf::inputField() ?>
                     <input type="hidden" name="id" value="<?= htmlspecialchars($categoriaEdit['id']) ?>">
 
                     <div class="form-group">

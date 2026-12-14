@@ -10,4 +10,4 @@ use App\Controllers\AuthController;
 iniciar_sesion_segura();
 
 $controller = new AuthController();
-$controller->logout((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$controller->logout((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), true, $_POST);

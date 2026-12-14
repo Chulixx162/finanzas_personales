@@ -140,11 +140,15 @@ require_once __DIR__ . '/../../controllers/rubrosController.php';
                                         class="btn-action btn-edit" title="Editar">
                                         Editar
                                     </a>
-                                    <a href="../../controllers/rubrosController.php?action=delete&id=<?= urlencode($rubro['id_rubro']) ?>"
-                                        class="btn-action btn-delete"
-                                        data-name="<?= $h($rubro['rubro']) ?>" title="Eliminar">
-                                        Eliminar
-                                    </a>
+                                    <form action="../../controllers/rubrosController.php?action=delete" method="POST" class="delete-form">
+                                        <?= \App\Core\Csrf::inputField() ?>
+                                        <input type="hidden" name="id" value="<?= (int) $rubro['id_rubro'] ?>">
+                                        <button type="submit"
+                                            class="btn-action btn-delete"
+                                            data-name="<?= $h($rubro['rubro']) ?>" title="Eliminar">
+                                            Eliminar
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Csrf;
 use App\Services\RubroService;
 
 /**
@@ -75,23 +76,52 @@ class RubroController
         $cupoJson   = '';
         $redirect   = null;
 
+        $csrfToken   = is_string($post['csrf_token'] ?? null) ? $post['csrf_token'] : null;
+        $csrfError   = 'views/rubros/index.php?error=' . urlencode('La sesión del formulario expiró. Recarga la página e inténtalo de nuevo.');
+
         switch ($action) {
             case 'store':
-                if ($httpMethod === 'POST') {
-                    $result   = $this->service->store($resolvedUserId, $post);
-                    $redirect = $result['redirect'];
+                if ($httpMethod !== 'POST') {
+                    $redirect = 'views/rubros/index.php';
+                    break;
                 }
+
+                if (!Csrf::validate($csrfToken)) {
+                    $redirect = $csrfError;
+                    break;
+                }
+
+                $result   = $this->service->store($resolvedUserId, $post);
+                $redirect = $result['redirect'];
                 break;
 
             case 'update':
-                if ($httpMethod === 'POST') {
-                    $result   = $this->service->update($resolvedUserId, $post);
-                    $redirect = $result['redirect'];
+                if ($httpMethod !== 'POST') {
+                    $redirect = 'views/rubros/index.php';
+                    break;
                 }
+
+                if (!Csrf::validate($csrfToken)) {
+                    $redirect = $csrfError;
+                    break;
+                }
+
+                $result   = $this->service->update($resolvedUserId, $post);
+                $redirect = $result['redirect'];
                 break;
 
             case 'delete':
-                $result   = $this->service->delete($resolvedUserId, $query['id'] ?? null);
+                if ($httpMethod !== 'POST') {
+                    $redirect = 'views/rubros/index.php';
+                    break;
+                }
+
+                if (!Csrf::validate($csrfToken)) {
+                    $redirect = $csrfError;
+                    break;
+                }
+
+                $result   = $this->service->delete($resolvedUserId, $post['id'] ?? $query['id'] ?? null);
                 $redirect = $result['redirect'];
                 break;
 

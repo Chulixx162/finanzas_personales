@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Csrf;
 use App\Services\CategoryService;
 
 /**
@@ -81,10 +82,17 @@ class CategoryController
         $categoriaEdit = null;
         $redirect      = null;
 
+        $csrfToken = is_string($post['csrf_token'] ?? null) ? $post['csrf_token'] : null;
+
         switch ($action) {
             case 'store':
                 if ($httpMethod !== 'POST') {
                     $redirect = self::LIST_VIEW;
+                    break;
+                }
+
+                if (!Csrf::validate($csrfToken)) {
+                    $redirect = self::LIST_VIEW . '?aviso=csrf_invalido';
                     break;
                 }
 
@@ -102,6 +110,11 @@ class CategoryController
                     break;
                 }
 
+                if (!Csrf::validate($csrfToken)) {
+                    $redirect = self::LIST_VIEW . '?aviso=csrf_invalido';
+                    break;
+                }
+
                 $result   = $this->service->update(
                     $resolvedUserId,
                     $post['id'] ?? null,
@@ -112,7 +125,17 @@ class CategoryController
                 break;
 
             case 'delete':
-                $result   = $this->service->delete($resolvedUserId, $query['id'] ?? null);
+                if ($httpMethod !== 'POST') {
+                    $redirect = self::LIST_VIEW;
+                    break;
+                }
+
+                if (!Csrf::validate($csrfToken)) {
+                    $redirect = self::LIST_VIEW . '?aviso=csrf_invalido';
+                    break;
+                }
+
+                $result   = $this->service->delete($resolvedUserId, $post['id'] ?? $query['id'] ?? null);
                 $redirect = $result['redirect'];
                 break;
 

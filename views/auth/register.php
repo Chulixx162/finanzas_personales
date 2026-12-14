@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/../../bootstrap.php';
+require_once __DIR__ . '/../../config/session.php';
+iniciar_sesion_segura();
+
 $error  = $_GET['error'] ?? '';
 $status = $_GET['status'] ?? '';
 
@@ -8,7 +12,8 @@ $error_messages = [
     'password_invalida'     => ['field' => 'password', 'msg' => 'La contraseña debe tener al menos 8 caracteres.'],
     'terminos_no_aceptados' => ['field' => 'terms', 'msg' => 'Debes aceptar los términos para continuar.'],
     'email_registrado'      => ['field' => 'email', 'msg' => 'Este correo ya está registrado.'],
-    'error_bd'              => ['field' => '', 'msg' => 'Ocurrió un error en el servidor. Inténtalo de nuevo.']
+    'error_bd'              => ['field' => '', 'msg' => 'Ocurrió un error en el servidor. Inténtalo de nuevo.'],
+    'csrf_invalido'         => ['field' => '', 'msg' => 'La sesión del formulario expiró. Recarga la página e inténtalo de nuevo.']
 ];
 
 $server_error_field = '';
@@ -65,6 +70,7 @@ if (!empty($error) && isset($error_messages[$error])) {
         <main class="panel">
             <div class="card">
                 <form id="register-form" action="../../controllers/usersController.php" method="POST" novalidate>
+                    <?= \App\Core\Csrf::inputField() ?>
                     <h1>Crea tu cuenta</h1>
                     <p class="sub">Empieza gratis. Solo toma un minuto.</p>
 

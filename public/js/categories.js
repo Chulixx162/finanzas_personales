@@ -131,7 +131,12 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
             if (confirmed) {
-                window.location.href = button.href;
+                const form = button.closest('form');
+                if (form) {
+                    form.submit();
+                } else if (button.href) {
+                    window.location.href = button.href;
+                }
             }
         });
     });

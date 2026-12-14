@@ -33,6 +33,7 @@ require_once __DIR__ . '/../../controllers/categoriesController.php';
 
         <div class="card form-card">
             <form action="../../controllers/categoriesController.php?action=store" method="POST" id="createCategoryForm" novalidate>
+                <?= \App\Core\Csrf::inputField() ?>
                 <div class="form-group">
                     <label for="nombre">Nombre de la Categoría:</label>
                     <input type="text" id="nombre" name="nombre" required maxlength="50" placeholder="Ej. Alimentación, Transporte..." autocomplete="off">
