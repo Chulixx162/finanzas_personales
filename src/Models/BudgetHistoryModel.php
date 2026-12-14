@@ -214,6 +214,31 @@ class BudgetHistoryModel extends BaseModel
     }
 
     /**
+     * Devuelve el periodo (`YYYY-MM`) más reciente en el que el usuario tiene movimientos registrados.
+     *
+     * @param int $userId Identificador del usuario.
+     * @return string|null Periodo `YYYY-MM` o null si el usuario aún no tiene movimientos.
+     */
+    public function getLatestMonthWithMovements(int $userId): ?string
+    {
+        $sql = "
+            SELECT DATE_FORMAT(MAX(m.fecha), '%Y-%m')
+            FROM movimientos m
+            INNER JOIN rubros r ON m.id_rubro = r.id_rubro
+            INNER JOIN categorias c ON r.id_categoria = c.id_categoria
+            WHERE c.id_usuario = ?
+        ";
+
+        try {
+            $latest = $this->queryScalar($sql, [$userId]);
+
+            return is_string($latest) && $latest !== '' ? $latest : null;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
      * Obtiene el reporte financiero mensual (ingresos, gastos, balance y detalle de transacciones).
      *
      * Consulta las tablas `movimientos`, `rubros` y `categorias`.
@@ -225,7 +250,11 @@ class BudgetHistoryModel extends BaseModel
     public function getMonthlyFinancialReport(int $userId, string $period): array
     {
         $sql = "
-            SELECT m.*
+            SELECT
+                m.*,
+                COALESCE(NULLIF(TRIM(m.descripcion), ''), r.nombre) AS descripcion,
+                r.nombre AS rubro_nombre,
+                c.nombre AS categoria_nombre
             FROM movimientos m
             INNER JOIN rubros r ON m.id_rubro = r.id_rubro
             INNER JOIN categorias c ON r.id_categoria = c.id_categoria
