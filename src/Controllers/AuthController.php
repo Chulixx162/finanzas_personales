@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Controller;
 use App\Core\Csrf;
 use App\Services\AuthService;
 use App\Services\PasswordResetService;
@@ -16,7 +17,7 @@ use App\Services\PasswordResetService;
  * `authController.php`, `logoutController.php`, `usersController.php`,
  * `forgotPasswordController.php`, `resetPasswordController.php` y `sessionController.php`.
  */
-class AuthController
+class AuthController extends Controller
 {
     /**
      * Servicio de autenticación, registro y control de sesión.
@@ -245,15 +246,7 @@ class AuthController
     private function finishRedirect(string $destination, bool $ok, bool $terminate): array
     {
         if ($terminate) {
-            if (function_exists('redirigir')) {
-                redirigir($destination);
-            }
-
-            if (!headers_sent()) {
-                header('Location: /' . ltrim($destination, '/'));
-            }
-
-            exit;
+            $this->redirect($destination);
         }
 
         return ['ok' => $ok, 'redirect' => $destination];
