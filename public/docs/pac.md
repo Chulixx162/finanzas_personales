@@ -181,13 +181,13 @@ El PAC cubre los diez módulos funcionales de la aplicación (RF-01 a RF-10: usu
 ## 3. Estándares y procedimientos
 ### 3.1 Convenciones de código
 
-**●** **Archivos:** organizados por responsabilidad (RNF-19): una clase por archivo con carga automática (autoload PSR-4); carpetas separadas para el núcleo (Database, SessionManager, Router, MailService), las entidades, los modelos, los controladores, los servicios, las vistas y las hojas de estilo CSS; las credenciales de la base de datos y del correo en un archivo .env.
+**●** **Archivos:** organizados por responsabilidad (RNF-19): una clase por archivo con carga automática (autoload PSR-4); carpetas separadas para el núcleo (App, Database, Session, Auth, Csrf, Controller, Router), las entidades, los modelos, los controladores, los servicios (incluido MailService), las vistas y las hojas de estilo CSS; las credenciales de la base de datos y del correo en un archivo .env.
 
-**●** **Nombres:** tablas y columnas en minúsculas con guión bajo (historial_presupuesto); clases en PascalCase (Movimiento, BaseModel); métodos y propiedades en camelCase (obtenerImpactoBalance); clases CSS descriptivas y consistentes.
+**●** **Nombres:** tablas y columnas en minúsculas con guión bajo (historial_presupuesto); clases en PascalCase (Movimiento, BaseModel); métodos y propiedades en camelCase (calcularImpactoBalance); clases CSS descriptivas y consistentes.
 
 **●** **Base de datos:** llaves primarias y foráneas definidas, restricciones de integridad, montos en DECIMAL(12,2), codificación utf8mb4 e índices en usuario, categoría, rubro y fecha; seis tablas; solo la tabla rubros almacena montos planificados; la tabla movimientos se vincula obligatoriamente a un rubro (id_rubro); el presupuesto mensual se guarda en usuarios y su historial en historial_presupuesto; los tokens de recuperación de contraseña se guardan solo como hash.
 
-**●** **Orientación a objetos:** abstracción (Movimiento, BaseModel y BaseController son clases abstractas y ExportadorInterface define la exportación), encapsulamiento (atributos privados o protegidos con getters y setters validados), herencia (Ingreso y Gasto extienden Movimiento; los modelos y controladores extienden sus clases base) y polimorfismo (obtenerImpactoBalance() y exportar()).
+**●** **Orientación a objetos:** abstracción (Movimiento, BaseModel y Controller son clases abstractas), encapsulamiento (atributos privados o protegidos con getters y setters validados), herencia (Ingreso y Gasto extienden Movimiento; todos los modelos extienden BaseModel y los controladores base extienden Controller) y polimorfismo (getTipo(), getSigno() y calcularImpactoBalance() en Ingreso y Gasto).
 
 **●** **Seguridad en el código:** ninguna consulta concatena datos del usuario; toda consulta de lectura, edición o modificación incluye la condición del usuario propietario (directa o a través de la cadena rubro → categoría → usuario); todo formulario que modifica datos incluye y valida el token CSRF; los movimientos no disponen de operaciones de eliminación (DELETE) por motivos de seguridad, trazabilidad e integridad referencial entre entidades, permitiéndose únicamente su registro, consulta y modificación por el usuario propietario; toda salida a pantalla se escapa; toda página interna verifica la sesión antes de procesar datos.
 
@@ -304,7 +304,7 @@ Al comparar la versión vigente del SRS con la versión anterior de este PAC se 
 
 ● Cada dato del usuario se vincula a su propietario: categorias, historial_presupuesto y recuperacion_contrasena mediante id_usuario, los rubros a través de su categoría y los movimientos a través de su rubro, lo que permite aislar la información.
 
-● El diseño de clases (diagrama UML) muestra Database, SessionManager, MailService, DocumentService, Router, BaseModel, BaseController, Movimiento con Ingreso y Gasto, y ExportadorInterface con CsvExporter y PdfExporter, e identifica la aplicación de cada pilar de la POO.
+● El diseño de clases (diagrama UML) muestra Database, Session, Auth, Csrf, MailService, DocumentCatalog, DocumentService, Router, BaseModel, Controller, Movimiento con Ingreso y Gasto, y las capas de modelos, servicios y controladores POO, e identifica la aplicación de cada pilar de la POO.
 
 ● La interfaz tiene menú visible en todas las páginas internas (Inicio, Movimientos, Categorías, Presupuestos, Cerrar sesión) y diseño adaptable.
 
@@ -462,7 +462,7 @@ Los casos están ordenados por módulo. El estado «Aprobado» indica que el cas
 | CP-49  | ERF-08.4       | Rubro con presupuesto \$100.000 y gastos asociados a él por \$85.000                                                                                                                                                                                                                                 | Se muestra un indicador de advertencia por superar el 80 % del presupuesto del rubro, sin marcarlo como excedido                                                                                                                                           | Aprobado   |
 | CP-50 | ERF-08.5 | Abrir el panel principal con datos de los usuarios A y B | Se muestran, solo del usuario autenticado, ingresos, gastos, saldo del mes actual, últimos movimientos, estado del presupuesto mensual y de los rubros vigentes, y gráficos básicos | Pendiente |
 | CP-75 | ERF-08.6 | Con movimientos de varias categorías en un periodo, generar el reporte por categoría con los usuarios A y B | El reporte muestra el gasto por categoría del periodo y su total coincide con los gastos del listado; incluye solo los datos del usuario autenticado | Pendiente |
-| CP-76 | ERF-08.6 | Exportar el mismo reporte en CSV y en PDF | Ambos archivos se descargan con la misma información que la pantalla; no hay otros formatos disponibles; CsvExporter y PdfExporter implementan ExportadorInterface | Pendiente |
+| CP-76 | ERF-08.6 | Exportar el mismo reporte en CSV y en PDF | Ambos archivos se descargan o imprimen con la misma información que la pantalla; no hay otros formatos disponibles; la exportación se gestiona desde CategoryReportService y CategoryReportController (CSV con BOM UTF-8 y vista imprimible PDF) | Pendiente |
 
 #### 6.2.8 Seguridad (RF-09, HU-18, RNF-01 a RNF-05)
 | **ID** | **Req.**         | **Procedimiento y datos de prueba**                                                                             | **Resultado esperado**                                                                                                                      | **Estado** |
@@ -472,7 +472,7 @@ Los casos están ordenados por módulo. El estado «Aprobado» indica que el cas
 | CP-53  | ERF-09.3, RNF-03 | Registrar un movimiento con la descripción \<script\>alert(1)\</script\> y abrir el listado                     | El texto se muestra escapado como texto plano y el script no se ejecuta                                                                     | Aprobado   |
 | CP-54 | ERF-09.4, HU-18 | Con el usuario A, cambiar en la URL los identificadores de categoría, rubro y movimiento por los del usuario B | Acceso denegado en todos los casos y ningún dato ajeno se muestra ni se modifica | Pendiente |
 | CP-55  | RNF-11           | Detener el servicio de MySQL o forzar un error y abrir una página                                               | Se muestra un mensaje claro sin exponer detalles técnicos ni consultas SQL                                                                  | Aprobado   |
-| CP-56 | ERF-09.2 | Revisión de código: inspeccionar todas las consultas de las clases de acceso a datos | Ninguna consulta concatena datos del usuario; todas usan parámetros (sentencias preparadas o llamadas a procedimientos almacenados con parámetros, mediante mysqli o PDO) | Pendiente |
+| CP-56 | ERF-09.2 | Revisión de código: inspeccionar todas las consultas de las clases de acceso a datos | Ninguna consulta concatena datos del usuario; todas usan parámetros (sentencias preparadas o llamadas a procedimientos almacenados con parámetros, mediante PDO) | Pendiente |
 | CP-70 | ERF-09.5, RNF-03 | Enviar un formulario que modifica datos (por ejemplo, editar un rubro) sin token, con un token alterado y con el token de otra sesión | Los tres casos se rechazan sin modificar datos; con el token válido de la sesión la petición se procesa | Pendiente |
 
 #### 6.2.9 Requisitos no funcionales (rendimiento, usabilidad, portabilidad y robustez)
@@ -496,8 +496,8 @@ Los casos están ordenados por módulo. El estado «Aprobado» indica que el cas
 #### 6.2.11 Arquitectura orientada a objetos (RNF-18, RNF-19)
 | **ID** | **Req.** | **Procedimiento y datos de prueba** | **Resultado esperado** | **Estado** |
 |--------|----------|------------|------------|------------|
-| CP-79 | RNF-19 | Revisión de código: inspeccionar la estructura de clases | Existe una clase por entidad principal en su propio archivo con autoload PSR-4; Movimiento, BaseModel y BaseController son abstractas y no se pueden instanciar; Ingreso y Gasto extienden Movimiento; los modelos y controladores extienden sus bases; los atributos son privados o protegidos con getters y setters; CsvExporter y PdfExporter implementan ExportadorInterface | Pendiente |
-| CP-80 | ERF-08.2, RNF-19 | Prueba unitaria: crear un Ingreso de \$2.000.000 y tres Gasto (\$50.000, \$70.000 y \$80.000), sumar obtenerImpactoBalance() de cada uno e intentar instanciar Movimiento directamente | Los impactos son +\$2.000.000, −\$50.000, −\$70.000 y −\$80.000, con saldo de \$1.800.000; instanciar Movimiento produce un error | Pendiente |
+| CP-79 | RNF-19 | Revisión de código: inspeccionar la estructura de clases | Existe una clase por entidad principal en su propio archivo con autoload PSR-4; Movimiento, BaseModel y Controller son abstractas y no se pueden instanciar; Ingreso y Gasto extienden Movimiento; los modelos extienden BaseModel y los controladores base extienden Controller; los atributos son privados o protegidos con getters y setters; los servicios encapsulan reglas de negocio y reportes bajo App\Services | Pendiente |
+| CP-80 | ERF-08.2, RNF-19 | Prueba unitaria: crear un Ingreso de \$2.000.000 y tres Gasto (\$50.000, \$70.000 y \$80.000), sumar calcularImpactoBalance() de cada uno e intentar instanciar Movimiento directamente | Los impactos son +\$2.000.000, −\$50.000, −\$70.000 y −\$80.000, con saldo de \$1.800.000; instanciar Movimiento produce un error | Pendiente |
 | CP-81 | RNF-18, RNF-19 | Cambiar las credenciales de la base de datos y del correo solo en el archivo .env y revisar que el código no las contenga | La aplicación funciona con las nuevas credenciales sin modificar el código; no hay credenciales escritas en las clases | Pendiente |
 
 ### 6.3 Criterios de aceptación
