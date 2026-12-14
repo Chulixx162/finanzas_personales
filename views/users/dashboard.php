@@ -177,7 +177,7 @@ $datosGraficos = array_replace_recursive(
                     <p class="stat-value">
                         <?= $cop($saldo) ?>
                     </p>
-                    <p class="stat-note">Diferencia entre el presupuesto, ingresos y gastos</p>
+                    <p class="stat-note">Diferencia entre ingresos y gastos del periodo</p>
                 </article>
 
             </section>
@@ -266,7 +266,7 @@ $datosGraficos = array_replace_recursive(
                                             </td>
 
                                             <td>
-                                                <span class="mov-desc">-
+                                                <span class="mov-desc">
                                                     <?= $h($descripcion) ?>
                                                 </span>
 
@@ -316,7 +316,7 @@ $datosGraficos = array_replace_recursive(
         src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
         defer></script>
 
-    <script src="../../public/js/dashboard.js" defer></script>
+    <script src="../../public/js/dashboard.js?v=<?= filemtime(__DIR__ . '/../../public/js/dashboard.js') ?>" defer></script>
 
 </body>
 

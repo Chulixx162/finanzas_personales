@@ -145,7 +145,7 @@ class CategoryReportService
      * Construye todos los datos, totales, segmentos gráficos y verificación contable del reporte.
      *
      * Valida la clave de periodo y rango de fechas, consulta totales agrupados por categoría
-     * y totales directos, calcula saldo proyectado (presupuesto + ingresos - gastos),
+     * y totales directos, calcula el saldo neto (ingresos - gastos),
      * porcentajes de gasto, segmentos angulares para gráficos y la tabla de cuadre contable.
      *
      * @param int                    $userId      Identificador del usuario autenticado.
@@ -204,8 +204,8 @@ class CategoryReportService
 
             $totalIngresos = (float) $directo['ingresos'];
             $totalGastos   = (float) $directo['gastos'];
-            // Fórmula de negocio vigente del proyecto: saldo proyectado = presupuesto mensual + ingresos - gastos.
-            $saldo         = $presupuesto + $totalIngresos - $totalGastos;
+            // Saldo neto del periodo según ERF-08.2: ingresos - gastos (consistente con Movimientos e Historial).
+            $saldo         = $totalIngresos - $totalGastos;
             $totalMovs     = (int) $directo['movimientos'];
 
             $accumulated = 0.0;

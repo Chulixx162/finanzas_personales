@@ -88,6 +88,9 @@ $columnas = [
     <span class="global-loader__texto">Cargando datos...</span>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="<?= $h($base) ?>public/js/alerts.js" defer></script>
-<script src="<?= $h($base) ?>public/js/loader.js" defer></script>
+<?php if (empty($GLOBALS['__finanzas_swal_loaded'])): ?>
+    <?php $GLOBALS['__finanzas_swal_loaded'] = true; ?>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+    <script src="<?= $h($base) ?>public/js/alerts.js" defer></script>
+<?php endif; ?>
+<script src="<?= $h($base) ?>public/js/loader.js?v=<?= filemtime(__DIR__ . '/../../public/js/loader.js') ?>" defer></script>

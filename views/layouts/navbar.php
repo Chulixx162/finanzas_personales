@@ -155,14 +155,15 @@ $logoDestino = $logueado
 
     </nav>
 </header>
+<?php $GLOBALS['__finanzas_swal_loaded'] = true; ?>
 <!-- Registro automático de errores del navegador (los anota en storage/logs/error_log.md) -->
-<script src="<?= $h($base) ?>public/js/error_logger.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="<?= $h($base) ?>public/js/alerts.js"></script>
-<script src="<?= $h($base) ?>public/js/navbar.js"></script>
+<script src="<?= $h($base) ?>public/js/error_logger.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+<script src="<?= $h($base) ?>public/js/alerts.js" defer></script>
+<script src="<?= $h($base) ?>public/js/navbar.js" defer></script>
 <?php if ($logueado): ?>
     <!-- Control de inactividad (30 min) y protección del botón "atrás" -->
-    <script src="<?= $h($base) ?>public/js/session.js"
+    <script src="<?= $h($base) ?>public/js/session.js" defer
         data-status-url="<?= $h($base) ?>controllers/sessionController.php"
         data-inicio-url="<?= $h($base) ?>public/index.php"
         data-login-url="<?= $h($base) ?>views/auth/login.php?error=expirada"></script>
