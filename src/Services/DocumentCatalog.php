@@ -83,6 +83,11 @@ class DocumentCatalog
                     'Modelo entidad-relación y diccionario de datos.',
                     'mer',
                 ],
+                'poo_architecture' => [
+                    'Arquitectura POO y Diagramas UML',
+                    'Diagramas de clases UML, arquitectura por capas y flujo de peticiones POO.',
+                    'poo_architecture',
+                ],
                 'error_log' => [
                     'Log de errores y sugerencias',
                     'Registro de errores encontrados y mejoras propuestas.',
