@@ -233,8 +233,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 'Cancelar'
             );
 
-            if (confirmed && deleteUrl) {
-                window.location.href = deleteUrl;
+            if (confirmed) {
+                const form = button.closest('form');
+                if (form) {
+                    form.submit();
+                } else if (deleteUrl) {
+                    window.location.href = deleteUrl;
+                }
             }
         });
     });

@@ -55,6 +55,7 @@ if ($cupoJson === '' && !empty($rubroEdit)) {
                 <!-- Importante: el id="editRubroForm" para interceptar con JS -->
                 <form action="../../controllers/rubrosController.php?action=update" method="POST" id="editRubroForm"
                     data-cupo="<?= $h($cupoJson) ?>">
+                    <?= \App\Core\Csrf::inputField() ?>
                     <input type="hidden" name="id_rubro" value="<?= $h($rubroEdit['id_rubro']) ?>">
 
                     <div class="form-group">
