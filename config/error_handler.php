@@ -10,8 +10,8 @@
 //   3. Le muestra a la persona una página amigable (controllers/errorController.php +
 //      views/errors/error.php) en lugar de una pantalla en blanco o un volcado técnico.
 //
-// Se activa solo: config/app.php lo carga, y app.php lo cargan config/session.php y
-// config/connection.php, o sea todos los controladores y vistas con lógica.
+// Se activa solo: config/app.php lo carga, y app.php lo carga config/session.php
+// en todos los controladores y vistas con lógica.
 //
 // Variables de entorno opcionales (.env):
 //   ERROR_LOG_PATH   ruta del archivo de log (por defecto storage/logs/error_log.md)

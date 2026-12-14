@@ -1,7 +1,7 @@
 <?php
 // config/app.php
 // Configuración central de la aplicación: variables de entorno, rutas (URLs) y
-// redirecciones. Es lo PRIMERO que cargan config/session.php y config/connection.php.
+// redirecciones. Es lo PRIMERO que carga config/session.php (y bootstrap.php en POO).
 //
 // Por qué existe: antes cada controlador redirigía con rutas relativas escritas a
 // mano ('../views/...'). Eso funcionaba solo si el archivo estaba a una profundidad
