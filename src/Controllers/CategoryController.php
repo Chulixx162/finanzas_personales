@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Controller;
 use App\Core\Csrf;
 use App\Services\CategoryService;
 
@@ -13,7 +14,7 @@ use App\Services\CategoryService;
  *
  * Atiende el adaptador `controllers/categoriesController.php` y las vistas en `views/categories/`.
  */
-class CategoryController
+class CategoryController extends Controller
 {
     /**
      * Ruta relativa de la vista principal de listado de categorías.
@@ -149,15 +150,7 @@ class CategoryController
         }
 
         if ($redirect !== null && $terminate) {
-            if (function_exists('redirigir')) {
-                redirigir($redirect);
-            }
-
-            if (!headers_sent()) {
-                header('Location: /' . ltrim($redirect, '/'));
-            }
-
-            exit;
+            $this->redirect($redirect);
         }
 
         return [

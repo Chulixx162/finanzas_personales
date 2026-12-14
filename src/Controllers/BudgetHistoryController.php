@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Controller;
 use App\Services\BudgetHistoryService;
 
 /**
@@ -12,7 +13,7 @@ use App\Services\BudgetHistoryService;
  *
  * Atiende el adaptador `controllers/budgetHistoryController.php` y las vistas de presupuestos e historial.
  */
-class BudgetHistoryController
+class BudgetHistoryController extends Controller
 {
     /**
      * Servicio de lógica presupuestaria, historial y exportación.
@@ -90,15 +91,7 @@ class BudgetHistoryController
         }
 
         if ($terminate) {
-            if (function_exists('redirigir')) {
-                redirigir($redirect);
-            }
-
-            if (!headers_sent()) {
-                header('Location: /' . ltrim($redirect, '/'));
-            }
-
-            exit;
+            $this->redirect($redirect);
         }
 
         return $result + ['redirect' => $redirect];
