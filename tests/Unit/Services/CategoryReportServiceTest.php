@@ -59,7 +59,7 @@ final class CategoryReportServiceTest extends TestCase
         $this->assertTrue($result['verificacion']['coincide']);
         $this->assertSame(1000000.0, $result['totalIngresos']);
         $this->assertSame(400000.0, $result['totalGastos']);
-        $this->assertSame(1100000.0, $result['saldo']);
+        $this->assertSame(600000.0, $result['saldo']);
         $this->assertCount(2, $result['segmentos']);
         $this->assertEqualsWithDelta(75.0, $result['reporte'][0]['pct_gastos'], 0.01);
         $this->assertEqualsWithDelta(25.0, $result['reporte'][1]['pct_gastos'], 0.01);

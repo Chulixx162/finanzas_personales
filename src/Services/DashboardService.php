@@ -47,7 +47,7 @@ class DashboardService
      * Construye todos los indicadores, movimientos y datos de gráficos del dashboard.
      *
      * Calcula las fronteras del mes actual y la ventana de los últimos 6 meses,
-     * obtiene el resumen financiero, el saldo proyectado (presupuesto + ingresos - gastos)
+     * obtiene el resumen financiero, el saldo neto del mes (ingresos - gastos)
      * y delega el armado de series para Chart.js.
      *
      * @param int                    $userId Identificador del usuario autenticado.
@@ -73,10 +73,10 @@ class DashboardService
         $ingresos    = (float) ($summary['ingresos'] ?? 0);
         $gastos      = (float) ($summary['gastos'] ?? 0);
         $presupuesto = $this->model->getUserBudget($userId);
-        // Fórmula de negocio vigente del proyecto: saldo disponible = presupuesto mensual + ingresos - gastos.
-        $saldo       = $presupuesto + $ingresos - $gastos;
+        // Saldo neto del periodo según ERF-08.2: ingresos - gastos (consistente con Movimientos, Reportes e Historial).
+        $saldo       = $ingresos - $gastos;
 
-        $movimientos    = $this->model->getRecentMovements($userId, $monthStart, $monthEnd);
+        $movimientos    = $this->model->getRecentMovements($userId, 10);
         $monthlyRows    = $this->model->getMonthlyBalance($userId, $sixMonthsStart, $monthEnd);
         $categoryRows   = $this->model->getExpensesByCategory($userId, $monthStart, $monthEnd);
         $budgetRows     = $this->model->getBudgetByCategory($userId, $monthStart, $monthEnd);

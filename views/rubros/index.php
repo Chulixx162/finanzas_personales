@@ -108,7 +108,7 @@ require_once __DIR__ . '/../../controllers/rubrosController.php';
                                     <?= $h($rubro['rubro']) ?>
                                     <?php if ($alLimite): ?>
                                         <span class="rubro-badge <?= $superado ? 'rubro-badge--superado' : 'rubro-badge--limite' ?>"
-                                            title="Gastado <?= $h(rubro_pesos($rubro['total_gastos'])) ?> de <?= $h(rubro_pesos($rubro['monto_proyectado'])) ?>">
+                                            title="Gastado este mes: <?= $h(rubro_pesos($rubro['total_gastos'])) ?> de <?= $h(rubro_pesos($rubro['monto_proyectado'])) ?>">
                                             <?= $superado ? 'Superado' : '100&nbsp;% gastado' ?>
                                         </span>
                                     <?php endif; ?>
@@ -158,8 +158,8 @@ require_once __DIR__ . '/../../controllers/rubrosController.php';
         </div>
     </main>
 
-    <script src="../../public/js/filters.js?v=<?= filemtime(__DIR__ . '/../../public/js/filters.js') ?>"></script>
-    <script src="../../public/js/rubros.js?v=<?= filemtime(__DIR__ . '/../../public/js/rubros.js') ?>"></script>
+    <script src="../../public/js/filters.js?v=<?= filemtime(__DIR__ . '/../../public/js/filters.js') ?>" defer></script>
+    <script src="../../public/js/rubros.js?v=<?= filemtime(__DIR__ . '/../../public/js/rubros.js') ?>" defer></script>
 
     <?php require_once __DIR__ . '/../layouts/footer.php'; ?>
 

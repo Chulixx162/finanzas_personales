@@ -204,7 +204,7 @@ Todos los modelos de acceso a datos heredan de **`BaseModel`**, reutilizando la 
 | **`RubroService`** | `RubroModel`, `RubroQuotaService` | Orquesta el CRUD de rubros y bloquea la creación cuando el usuario ya alcanzó el 100 % de su cupo presupuestal mensual. |
 | **`RubroQuotaService`** | `RubroModel` | Calcula el cupo disponible por mes, el máximo asignado en cualquier mes vigente, el estado porcentual y el JSON de cupo para el frontend. |
 | **`BudgetHistoryService`** | `BudgetHistoryModel` | Valida cambios de presupuesto (impidiendo bajar por debajo del cupo ya comprometido en rubros), arma el reporte mensual y genera CSV UTF-8 con BOM. |
-| **`DashboardService`** | `DashboardModel` | Calcula saldo (`presupuesto + ingresos - gastos`) y construye las 3 series JSON consumidas por **Chart.js** (6 meses, categorías y presupuesto vs gasto). |
+| **`DashboardService`** | `DashboardModel` | Calcula saldo neto (`ingresos - gastos`) y construye las 3 series JSON consumidas por **Chart.js** (6 meses, categorías y presupuesto vs gasto). |
 | **`CategoryReportService`** | `CategoryReportModel` | Resuelve los 6 periodos de reporte, agrupa porcentajes/colores, ejecuta verificación contable al centavo (`toCents()`) y genera CSV de categorías y movimientos. |
 | **`DocumentCatalog`** | Rutas `public/docs/` y `public/video/` | Catálogo central de manuales y anexos del proyecto con resolución prioritaria por extensión (`md`, `pdf`, `docx`, `xlsx`, `sql`, `jpeg`, `mp4`). |
 | **`DocumentService`** | `DocumentCatalog` | Lista documentos disponibles para el perfil, decide visor Markdown vs descarga/stream directo y parsea cabeceras `HTTP Range` para video MP4 (`206 Partial Content`). |

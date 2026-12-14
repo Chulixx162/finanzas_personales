@@ -131,7 +131,7 @@ $valorHasta = es_fecha_valida($hasta) ? $hasta : '';
                     <p class="report-value is-out"><?= $moneda($totalGastos) ?></p>
                 </div>
                 <div class="card report-card">
-                    <p class="report-label">Saldo (comparado con el presupuesto actual)</p>
+                    <p class="report-label">Saldo (ingresos − gastos)</p>
                     <p class="report-value<?= $saldo < 0 ? ' is-out' : '' ?>"><?= ($saldo < 0 ? '-' : '') . $moneda(abs($saldo)) ?></p>
                 </div>
                 <div class="card report-card">

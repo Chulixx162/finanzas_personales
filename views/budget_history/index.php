@@ -7,6 +7,18 @@ require_once __DIR__ . '/../../controllers/budgetHistoryController.php';
 $h         = fn($texto) => htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
 $moneda    = fn($valor) => '$' . number_format((float) $valor, 0, ',', '.');
 $fechaHora = fn($valor) => date('d/m/Y H:i', strtotime($valor));
+$mesesEs = [
+    '01' => 'Enero', '02' => 'Febrero', '03' => 'Marzo', '04' => 'Abril',
+    '05' => 'Mayo', '06' => 'Junio', '07' => 'Julio', '08' => 'Agosto',
+    '09' => 'Septiembre', '10' => 'Octubre', '11' => 'Noviembre', '12' => 'Diciembre',
+];
+$nombreMes = static function (string $ym) use ($mesesEs): string {
+    $partes = explode('-', $ym);
+    if (count($partes) === 2 && isset($mesesEs[$partes[1]])) {
+        return $mesesEs[$partes[1]] . ' ' . $partes[0];
+    }
+    return $ym;
+};
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -35,9 +47,6 @@ $fechaHora = fn($valor) => date('d/m/Y H:i', strtotime($valor));
                 <p class="subtitle">Consulta el uso de tu presupuesto y cada modificación en orden cronológico</p>
             </div>
             <div class="page-actions">
-                <button type="button" class="btn btn-secondary" id="btnOpenExportModal" title="Exportar reporte de movimientos">
-                    Exportar Reportes
-                </button>
                 <a href="../presupuestos/index.php" class="btn btn-primary">Cambiar presupuesto</a>
             </div>
         </div>
@@ -210,11 +219,15 @@ $fechaHora = fn($valor) => date('d/m/Y H:i', strtotime($valor));
             <div class="filter-field">
                 <label for="periodo">Mes</label>
                 <select name="periodo" id="periodo" class="filter-control">
-                    <?php foreach ($mesesDisponibles as $m): ?>
-                        <option value="<?= $m; ?>" <?= ($m === $periodoSeleccionado) ? 'selected' : ''; ?>>
-                            <?= date('F Y', strtotime($m . '-01')); ?>
-                        </option>
-                    <?php endforeach; ?>
+                    <?php if (empty($mesesDisponibles)): ?>
+                        <option value="<?= $h($periodoSeleccionado) ?>"><?= $h($nombreMes((string) $periodoSeleccionado)) ?></option>
+                    <?php else: ?>
+                        <?php foreach ($mesesDisponibles as $m): ?>
+                            <option value="<?= $h($m); ?>" <?= ($m === $periodoSeleccionado) ? 'selected' : ''; ?>>
+                                <?= $h($nombreMes((string) $m)); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </select>
             </div>
         </div>
@@ -325,85 +338,7 @@ $fechaHora = fn($valor) => date('d/m/Y H:i', strtotime($valor));
         </div>
     </main>
 
-    <!-- Modal para Filtros y Exportación de Reportes en CSV o PDF -->
-    <div id="exportModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center;">
-        <div class="card form-card" style="width: 100%; max-width: 480px; margin: 1rem; position: relative;">
-            <h3 style="margin-bottom: 0.5rem; color: var(--text);">Exportar Movimientos</h3>
-            <p style="color: var(--muted); font-size: 0.85rem; margin-bottom: 1.5rem;">Filtra tus registros y descarga tu reporte en formato CSV o PDF.</p>
-
-            <form action="../../controllers/budgetHistoryController.php" method="GET" target="_blank">
-                <div class="filter-stack">
-                    <div class="filter-field">
-                        <label for="filtro_tipo">Tipo de movimiento</label>
-                        <select id="filtro_tipo" name="tipo" class="filter-control">
-                            <option value="">Todos los movimientos</option>
-                            <option value="ingreso">Solo Ingresos</option>
-                            <option value="gasto">Solo Gastos</option>
-                        </select>
-                    </div>
-
-                    <div class="filter-field">
-                        <label for="filtro_desde">Desde</label>
-                        <input type="date" id="filtro_desde" name="desde" class="filter-control">
-                    </div>
-
-                    <div class="filter-field">
-                        <label for="filtro_hasta">Hasta</label>
-                        <input type="date" id="filtro_hasta" name="hasta" class="filter-control">
-                    </div>
-                </div>
-
-                <!-- Botones parejos distribuidos equitativamente -->
-                <div class="form-actions" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 1.5rem;">
-                    <button type="button" class="btn btn-secondary" id="btnCloseExportModal" style="width: 100%; text-align: center; justify-content: center; padding: 10px 4px; font-size: 0.9rem;">
-                        Cancelar
-                    </button>
-                    <button type="submit" name="action" value="export_csv" class="btn btn-primary" style="width: 100%; text-align: center; justify-content: center; padding: 10px 4px; font-size: 0.9rem;">
-                        Descargar CSV
-                    </button>
-                    <button type="submit" name="action" value="export_pdf" class="btn btn-primary" style="width: 100%; text-align: center; justify-content: center; padding: 10px 4px; font-size: 0.9rem; background-color: #B91C1C; border-color: #B91C1C;">
-                        Descargar PDF
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <script src="../../public/js/budget_history.js?v=<?= filemtime(__DIR__ . '/../../public/js/budget_history.js') ?>"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const modal = document.getElementById('exportModal');
-            const openBtn = document.getElementById('btnOpenExportModal');
-            const closeBtn = document.getElementById('btnCloseExportModal');
-            const submitButtons = modal ? modal.querySelectorAll('button[type="submit"]') : [];
-
-            if (openBtn && modal) {
-                openBtn.addEventListener('click', () => {
-                    modal.style.display = 'flex';
-                });
-            }
-
-            if (closeBtn && modal) {
-                closeBtn.addEventListener('click', () => {
-                    modal.style.display = 'none';
-                });
-            }
-
-            submitButtons.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    setTimeout(() => {
-                        modal.style.display = 'none';
-                    }, 400);
-                });
-            });
-
-            window.addEventListener('click', (e) => {
-                if (e.target === modal) {
-                    modal.style.display = 'none';
-                }
-            });
-        });
-    </script>
+    <script src="../../public/js/budget_history.js?v=<?= filemtime(__DIR__ . '/../../public/js/budget_history.js') ?>" defer></script>
 
     <?php require_once __DIR__ . '/../layouts/footer.php'; ?>
 
