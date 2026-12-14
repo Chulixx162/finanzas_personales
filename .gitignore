@@ -6,6 +6,7 @@
 
 # Dependencias (se reinstalan con: composer install)
 /vendor/
+/composer.phar
 
 # Sistema / editor
 .DS_Store

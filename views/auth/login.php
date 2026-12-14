@@ -1,5 +1,9 @@
 <?php
 // login.php (parte superior)
+require_once __DIR__ . '/../../bootstrap.php';
+require_once __DIR__ . '/../../config/session.php';
+iniciar_sesion_segura();
+
 $error  = $_GET['error'] ?? '';
 $status = $_GET['status'] ?? '';
 
@@ -7,7 +11,8 @@ $error_messages = [
     'email_invalido' => ['field' => 'email', 'msg' => 'Formato de correo no válido.'],
     'credenciales'   => ['field' => '', 'msg' => 'El correo o la contraseña no son correctos.'],
     'campos_vacios'  => ['field' => '', 'msg' => 'Por favor, completa todos los campos.'],
-    'expirada'       => ['field' => '', 'msg' => 'Tu sesión se cerró por 30 minutos de inactividad. Inicia sesión de nuevo.']
+    'expirada'       => ['field' => '', 'msg' => 'Tu sesión se cerró por 30 minutos de inactividad. Inicia sesión de nuevo.'],
+    'csrf_invalido'  => ['field' => '', 'msg' => 'La sesión del formulario expiró. Recarga la página e inténtalo de nuevo.']
 ];
 
 $server_error_field = $error_messages[$error]['field'] ?? '';
@@ -60,6 +65,7 @@ $server_error_msg   = $error_messages[$error]['msg'] ?? '';
         <main class="panel">
             <div class="card">
                 <form id="login-form" action="../../controllers/authController.php" method="POST" novalidate>
+                    <?= \App\Core\Csrf::inputField() ?>
                     <h1>Inicia sesión</h1>
                     <p class="sub">Qué bueno verte de nuevo.</p>
 

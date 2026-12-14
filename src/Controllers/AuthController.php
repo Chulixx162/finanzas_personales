@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Csrf;
 use App\Services\AuthService;
 use App\Services\PasswordResetService;
 
@@ -63,6 +64,11 @@ class AuthController
             return $this->finishRedirect('views/auth/login.php', false, $terminate);
         }
 
+        $csrfToken = is_string($post['csrf_token'] ?? null) ? $post['csrf_token'] : null;
+        if (!Csrf::validate($csrfToken)) {
+            return $this->finishRedirect('views/auth/login.php?error=csrf_invalido', false, $terminate);
+        }
+
         $email    = is_string($post['email'] ?? null) ? $post['email'] : '';
         $password = is_string($post['password'] ?? null) ? $post['password'] : '';
         $remember = !empty($post['remember']);
@@ -76,18 +82,25 @@ class AuthController
      * Procesa el cierre de sesión seguro del usuario autenticado.
      *
      * Ruta/Acción: `POST controllers/logoutController.php`.
-     * Validaciones: exige método HTTP POST; en otro método redirige al dashboard si {@see Auth::check()} es verdadero
-     * o a `public/index.php` en caso contrario.
+     * Validaciones: exige método HTTP POST y token CSRF válido; en otro caso redirige al dashboard si
+     * {@see Auth::check()} es verdadero o a `public/index.php` en caso contrario.
      * Responsabilidades: delega la destrucción de sesión a {@see AuthService::logout()} y envía la cabecera
      * `Clear-Site-Data: "cache"` bajo HTTPS cuando las cabeceras aún no fueron enviadas.
      *
-     * @param string $method    Método HTTP de la petición.
-     * @param bool   $terminate Indica si debe emitir redirección y terminar la ejecución.
+     * @param string               $method    Método HTTP de la petición.
+     * @param bool                 $terminate Indica si debe emitir redirección y terminar la ejecución.
+     * @param array<string, mixed> $post      Datos POST del formulario (`csrf_token`).
      * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de destino.
      */
-    public function logout(string $method = 'POST', bool $terminate = true): array
+    public function logout(string $method = 'POST', bool $terminate = true, array $post = []): array
     {
         if (strtoupper($method) !== 'POST') {
+            $dest = Auth::check() ? 'views/users/dashboard.php' : 'public/index.php';
+            return $this->finishRedirect($dest, false, $terminate);
+        }
+
+        $csrfToken = is_string($post['csrf_token'] ?? null) ? $post['csrf_token'] : null;
+        if (!Csrf::validate($csrfToken)) {
             $dest = Auth::check() ? 'views/users/dashboard.php' : 'public/index.php';
             return $this->finishRedirect($dest, false, $terminate);
         }
@@ -105,10 +118,10 @@ class AuthController
      * Procesa el registro de una nueva cuenta de usuario.
      *
      * Ruta/Acción: `POST controllers/usersController.php`.
-     * Validaciones: exige método HTTP POST, extrae como cadena `name`, `email`, `password` y `confirm`,
+     * Validaciones: exige método HTTP POST, valida token CSRF, extrae como cadena `name`, `email`, `password` y `confirm`,
      * verifica presencia de `terms` y delega las reglas de negocio/unicidad a {@see AuthService::register()}.
      *
-     * @param array<string, mixed> $post      Datos del formulario de registro (`name`, `email`, `password`, `confirm`, `terms`).
+     * @param array<string, mixed> $post      Datos del formulario de registro (`name`, `email`, `password`, `confirm`, `terms`, `csrf_token`).
      * @param string               $method    Método HTTP de la petición.
      * @param bool                 $terminate Indica si debe emitir redirección y terminar la ejecución.
      * @return array{ok: bool, redirect: string} Resultado de la operación y ruta de destino.
@@ -117,6 +130,11 @@ class AuthController
     {
         if (strtoupper($method) !== 'POST') {
             return $this->finishRedirect('views/auth/register.php', false, $terminate);
+        }
+
+        $csrfToken = is_string($post['csrf_token'] ?? null) ? $post['csrf_token'] : null;
+        if (!Csrf::validate($csrfToken)) {
+            return $this->finishRedirect('views/auth/register.php?error=csrf_invalido', false, $terminate);
         }
 
         $result = $this->authService->register(
