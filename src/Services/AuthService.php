@@ -190,15 +190,16 @@ class AuthService
         $name  = trim($nameInput);
         $email = strtolower(trim($emailInput));
 
-        if ($name === '' || strlen($name) < 2) {
+        $nameLength = mb_strlen($name, 'UTF-8');
+        if ($name === '' || $nameLength < 2 || $nameLength > 50) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=nombre_invalido'];
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (mb_strlen($email, 'UTF-8') > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=email_invalido'];
         }
 
-        if (strlen($password) < 8 || $password !== $confirm) {
+        if (strlen($password) < 8 || strlen($password) > 72 || $password !== $confirm) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=password_invalida'];
         }
 
