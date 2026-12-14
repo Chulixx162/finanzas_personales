@@ -8,15 +8,45 @@ use App\Models\CategoryModel;
 
 /**
  * Reglas de negocio y validaciones para gestión de categorías.
+ *
+ * Controla la validación de longitud y obligatoriedad del nombre, detección de duplicados
+ * por usuario, verificación de propiedad e integridad referencial previa a la eliminación.
  */
 class CategoryService
 {
+    /**
+     * Ruta de la vista de listado de categorías.
+     *
+     * @var string
+     */
     private const LIST_VIEW   = 'views/categories/index.php';
+
+    /**
+     * Ruta de la vista de creación de categorías.
+     *
+     * @var string
+     */
     private const CREATE_VIEW = 'views/categories/create.php';
+
+    /**
+     * Ruta de la vista de edición de categorías.
+     *
+     * @var string
+     */
     private const EDIT_VIEW   = 'views/categories/editar.php';
 
+    /**
+     * Modelo de persistencia de categorías.
+     *
+     * @var CategoryModel
+     */
     private CategoryModel $model;
 
+    /**
+     * Inicializa el servicio de categorías.
+     *
+     * @param CategoryModel|null $model Modelo de categorías (por defecto instancia nueva).
+     */
     public function __construct(?CategoryModel $model = null)
     {
         $this->model = $model ?? new CategoryModel();
@@ -25,7 +55,7 @@ class CategoryService
     /**
      * Catálogo de mensajes de respuesta en vistas.
      *
-     * @return array<string, array{0: string, 1: string}>
+     * @return array<string, array{0: string, 1: string}> Mapa de código de aviso a par [tipo, mensaje].
      */
     public function messages(): array
     {
@@ -44,7 +74,10 @@ class CategoryService
     }
 
     /**
-     * @return array{0: string, 1: string}|null
+     * Resuelve el mensaje de notificación correspondiente a una clave de aviso.
+     *
+     * @param string|null $noticeKey Clave de aviso recibida por query string.
+     * @return array{0: string, 1: string}|null Par [tipo, mensaje] o null si la clave no existe.
      */
     public function resolveNotice(?string $noticeKey): ?array
     {
@@ -55,6 +88,13 @@ class CategoryService
 
     /**
      * Valida nombre y descripción de la categoría. Devuelve el código de error o null.
+     *
+     * Verifica que el nombre no esté vacío, no exceda 50 caracteres y que la descripción
+     * no supere los 255 caracteres.
+     *
+     * @param string $name        Nombre depurado de la categoría.
+     * @param string $description Descripción depurada de la categoría.
+     * @return string|null Código de error ('nombre_vacio', 'nombre_largo', 'descripcion_larga') o null si es válido.
      */
     public function validate(string $name, string $description): ?string
     {
@@ -74,7 +114,10 @@ class CategoryService
     }
 
     /**
-     * @return array<int, array{id: int, nombre: string, descripcion: string}>
+     * Lista todas las categorías pertenecientes al usuario indicado.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array{id: int, nombre: string, descripcion: string}> Listado de categorías del usuario.
      */
     public function listByUser(int $userId): array
     {
@@ -82,7 +125,11 @@ class CategoryService
     }
 
     /**
-     * @return array{id: int, nombre: string, descripcion: string}|null
+     * Obtiene una categoría para edición verificando identificador entero positivo y propiedad.
+     *
+     * @param int   $userId Identificador del usuario autenticado.
+     * @param mixed $rawId  Identificador crudo de la categoría recibido desde la petición.
+     * @return array{id: int, nombre: string, descripcion: string}|null Datos de la categoría o null si es inválida.
      */
     public function getForEdit(int $userId, mixed $rawId): ?array
     {
@@ -96,7 +143,15 @@ class CategoryService
     }
 
     /**
-     * @return array{ok: bool, redirect: string}
+     * Valida y registra una nueva categoría para el usuario autenticado.
+     *
+     * Aplica trim a los campos, valida longitudes mediante validate(), comprueba unicidad
+     * del nombre por usuario y persiste el registro en base de datos.
+     *
+     * @param int    $userId           Identificador del usuario autenticado.
+     * @param string $nameInput        Nombre ingresado en el formulario.
+     * @param string $descriptionInput Descripción ingresada en el formulario.
+     * @return array{ok: bool, redirect: string} Resultado de creación y ruta de redirección.
      */
     public function store(int $userId, string $nameInput, string $descriptionInput): array
     {
@@ -121,7 +176,17 @@ class CategoryService
     }
 
     /**
-     * @return array{ok: bool, redirect: string}
+     * Valida propiedad, reglas de formato y actualiza una categoría existente.
+     *
+     * Verifica que el ID sea un entero positivo perteneciente al usuario, valida longitud
+     * de nombre y descripción, comprueba que no exista otra categoría con el mismo nombre
+     * y ejecuta la actualización.
+     *
+     * @param int    $userId           Identificador del usuario autenticado.
+     * @param mixed  $rawId            Identificador crudo de la categoría a modificar.
+     * @param string $nameInput        Nuevo nombre ingresado.
+     * @param string $descriptionInput Nueva descripción ingresada.
+     * @return array{ok: bool, redirect: string} Resultado de actualización y ruta de redirección.
      */
     public function update(int $userId, mixed $rawId, string $nameInput, string $descriptionInput): array
     {
@@ -154,7 +219,11 @@ class CategoryService
     }
 
     /**
-     * @return array{ok: bool, redirect: string}
+     * Elimina una categoría verificando propiedad y ausencia de rubros o movimientos asociados.
+     *
+     * @param int   $userId Identificador del usuario autenticado.
+     * @param mixed $rawId  Identificador crudo de la categoría a eliminar.
+     * @return array{ok: bool, redirect: string} Resultado de eliminación y ruta de redirección.
      */
     public function delete(int $userId, mixed $rawId): array
     {

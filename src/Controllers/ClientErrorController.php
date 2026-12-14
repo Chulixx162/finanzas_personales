@@ -8,15 +8,30 @@ use App\Core\Controller;
 use ManejadorErrores;
 
 /**
- * Controlador POO que recibe errores del navegador (error_logger.js),
- * valida origen/tamaño/JSON y los registra en storage/logs/error_log.md.
+ * Controlador POO que recibe errores del navegador (`error_logger.js`),
+ * valida origen/tamaño/JSON y los registra en `storage/logs/error_log.md`.
+ *
+ * Atiende el endpoint `controllers/clientErrorController.php`. No requiere sesión activa para poder
+ * capturar fallos en páginas públicas o de autenticación, protegiéndose mediante validación de mismo origen.
  */
 class ClientErrorController extends Controller
 {
+    /**
+     * Límite máximo permitido en bytes para el cuerpo JSON recibido.
+     *
+     * @var int
+     */
     public const MAX_BYTES = 8192;
 
     /**
-     * Procesa la petición HTTP actual y responde en JSON.
+     * Procesa la petición HTTP actual de reporte de error del cliente y responde en JSON.
+     *
+     * Ruta/Acción: `POST controllers/clientErrorController.php`.
+     * Validaciones: delega en {@see process()} la verificación de método POST, mismo origen,
+     * límite de tamaño (`MAX_BYTES` + 1 leído de `php://input`) y estructura JSON.
+     * Responsabilidades: lee el cuerpo crudo, registra el evento y emite respuesta JSON limpia.
+     *
+     * @return never
      */
     public function handle(): never
     {
@@ -34,7 +49,19 @@ class ClientErrorController extends Controller
     /**
      * Valida la petición y registra el error de cliente devolviendo estado HTTP y payload.
      *
-     * @return array{status: int, payload: array<string, mixed>}
+     * Ruta/Acción: núcleo de validación de `POST controllers/clientErrorController.php`.
+     * Validaciones:
+     * - Método HTTP estrictamente `POST` (405 en caso contrario).
+     * - Origen (`HTTP_ORIGIN` o `HTTP_REFERER`) coincidente con `HTTP_HOST` mediante {@see isAllowedOrigin()} (403).
+     * - Cuerpo no nulo, no vacío y con longitud menor o igual a {@see MAX_BYTES} (400).
+     * - Payload JSON decodificable como arreglo asociativo (400).
+     * - Recorte de longitud multibyte de campos y extracción exclusiva del path de `pagina` para omitir tokens en query string.
+     *
+     * @param string  $method  Método HTTP recibido.
+     * @param ?string $origin  Cabecera `Origin` o `Referer` enviada por el cliente.
+     * @param ?string $host    Cabecera `Host` del servidor.
+     * @param ?string $rawBody Cuerpo crudo de la petición.
+     * @return array{status: int, payload: array<string, mixed>} Código HTTP resultante y respuesta JSON.
      */
     public function process(string $method, ?string $origin, ?string $host, ?string $rawBody): array
     {
@@ -81,6 +108,10 @@ class ClientErrorController extends Controller
 
     /**
      * Verifica que el origen de la petición coincida con el host actual del sitio.
+     *
+     * @param ?string $origin URL de origen o referencia enviada en la cabecera HTTP.
+     * @param ?string $host   Host esperado de la aplicación.
+     * @return bool `true` si ambos hosts son válidos y coinciden sin distinción de mayúsculas; `false` en caso contrario.
      */
     public function isAllowedOrigin(?string $origin, ?string $host): bool
     {
@@ -97,7 +128,9 @@ class ClientErrorController extends Controller
     /**
      * Descarta salidas previas en búfer y envía la respuesta JSON con cabeceras seguras.
      *
-     * @param array<string, mixed> $payload
+     * @param int                  $statusCode Código de estado HTTP a emitir.
+     * @param array<string, mixed> $payload    Estructura serializable a JSON.
+     * @return never
      */
     private function respondJsonClean(int $statusCode, array $payload): never
     {

@@ -7,14 +7,22 @@ namespace App\Models;
 use Throwable;
 
 /**
- * Modelo POO (PDO) para autenticación, registro y gestión de usuarios.
+ * Modelo POO (PDO) para autenticación, registro y gestión integral de usuarios.
+ *
+ * Opera sobre la tabla `usuarios` (y datos relacionados en cascada) invocando los procedimientos
+ * almacenados `sp_obtener_usuario_por_id`, `sp_obtener_usuario_por_email`,
+ * `sp_obtener_credenciales_usuario`, `sp_correo_en_uso`, `sp_registrar_usuario`,
+ * `sp_actualizar_usuario` y `sp_eliminar_usuario`.
  */
 class UserModel extends BaseModel
 {
     /**
-     * Obtiene datos públicos del usuario por su ID (sin contraseña).
+     * Obtiene los datos públicos del usuario por su ID (sin contraseña).
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_usuario_por_id`.
+     *
+     * @param int $id Identificador único del usuario.
+     * @return array<string, mixed>|null Datos del usuario o null si no existe o falla la consulta.
      */
     public function findById(int $id): ?array
     {
@@ -22,9 +30,12 @@ class UserModel extends BaseModel
     }
 
     /**
-     * Obtiene usuario con su contraseña cifrada por correo para inicio de sesión.
+     * Obtiene el usuario con su contraseña cifrada por correo electrónico para inicio de sesión.
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_usuario_por_email`.
+     *
+     * @param string $email Correo electrónico del usuario.
+     * @return array<string, mixed>|null Datos del usuario incluyendo su hash de contraseña o null si no existe o falla.
      */
     public function findByEmail(string $email): ?array
     {
@@ -32,9 +43,12 @@ class UserModel extends BaseModel
     }
 
     /**
-     * Obtiene ID y contraseña cifrada del usuario para validar credenciales.
+     * Obtiene el ID y la contraseña cifrada del usuario para validar sus credenciales actuales.
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_credenciales_usuario`.
+     *
+     * @param int $id Identificador único del usuario.
+     * @return array<string, mixed>|null Credenciales del usuario o null si no existe o falla.
      */
     public function findCredentialsById(int $id): ?array
     {
@@ -42,7 +56,13 @@ class UserModel extends BaseModel
     }
 
     /**
-     * Indica si el correo ya pertenece a otro usuario distinto de $excludedId.
+     * Indica si el correo electrónico ya pertenece a otro usuario distinto de `$excludedId`.
+     *
+     * Invoca el procedimiento almacenado `sp_correo_en_uso`. Por seguridad, ante fallo retorna `true`.
+     *
+     * @param string $email Correo electrónico a verificar.
+     * @param int $excludedId ID del usuario que se excluye de la comprobación (0 para registros nuevos).
+     * @return bool True si el correo está en uso o ocurre un error; false si está disponible.
      */
     public function isEmailInUse(string $email, int $excludedId): bool
     {
@@ -57,6 +77,13 @@ class UserModel extends BaseModel
 
     /**
      * Registra un usuario nuevo cifrando su contraseña con BCrypt.
+     *
+     * Invoca el procedimiento almacenado `sp_registrar_usuario`.
+     *
+     * @param string $name Nombre del nuevo usuario.
+     * @param string $email Correo electrónico del nuevo usuario.
+     * @param string $plainPassword Contraseña en texto plano a cifrar.
+     * @return bool True si el registro se completó correctamente; false en caso de error.
      */
     public function create(string $name, string $email, string $plainPassword): bool
     {
@@ -70,7 +97,15 @@ class UserModel extends BaseModel
     }
 
     /**
-     * Actualiza nombre, correo y opcionalmente contraseña.
+     * Actualiza nombre, correo y opcionalmente la contraseña del usuario.
+     *
+     * Si `$newPassword` no está vacío la cifra con BCrypt; invoca `sp_actualizar_usuario`.
+     *
+     * @param int $id Identificador del usuario a actualizar.
+     * @param string $name Nuevo nombre del usuario.
+     * @param string $email Nuevo correo electrónico del usuario.
+     * @param string $newPassword Nueva contraseña en texto plano (vacía para conservar la actual).
+     * @return bool True si la actualización se ejecutó correctamente; false en caso de error.
      */
     public function update(int $id, string $name, string $email, string $newPassword = ''): bool
     {
@@ -86,7 +121,12 @@ class UserModel extends BaseModel
     }
 
     /**
-     * Elimina al usuario y todos sus datos.
+     * Elimina al usuario y todos sus datos asociados.
+     *
+     * Invoca el procedimiento almacenado `sp_eliminar_usuario`.
+     *
+     * @param int $id Identificador del usuario a eliminar.
+     * @return bool True si se eliminó exactamente un usuario; false en caso contrario o error.
      */
     public function delete(int $id): bool
     {
@@ -98,8 +138,9 @@ class UserModel extends BaseModel
     /**
      * Ejecuta un procedimiento almacenado que devuelve una fila y retorna null si ocurre un error.
      *
-     * @param array<int, mixed> $params
-     * @return array<string, mixed>|null
+     * @param string $procedureName Nombre del procedimiento almacenado (`sp_*`) a ejecutar.
+     * @param array<int, mixed> $params Parámetros posicionales del procedimiento.
+     * @return array<string, mixed>|null Primera fila devuelta o null si no hay resultados o ocurre una excepción.
      */
     private function safeCallProcedureOne(string $procedureName, array $params): ?array
     {

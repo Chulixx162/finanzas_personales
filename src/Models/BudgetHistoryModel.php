@@ -8,14 +8,20 @@ use DateTimeImmutable;
 use Throwable;
 
 /**
- * Modelo POO (PDO) para presupuesto mensual, historial de cambios y uso por categoría.
+ * Modelo POO (PDO) para la gestión de presupuesto mensual, historial de cambios y reportes financieros.
+ *
+ * Opera sobre las tablas `historial_presupuesto`, `usuarios`, `categorias`, `rubros` y `movimientos`,
+ * e invoca el procedimiento almacenado `sp_actualizar_presupuesto`.
  */
 class BudgetHistoryModel extends BaseModel
 {
     /**
-     * Historial de cambios de presupuesto del usuario, del más reciente al más antiguo.
+     * Obtiene el historial de cambios de presupuesto del usuario, del más reciente al más antiguo.
      *
-     * @return array<int, array<string, mixed>>
+     * Consulta la tabla `historial_presupuesto`. Captura errores internamente y devuelve `[]` si falla.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array<string, mixed>> Lista de registros históricos de cambios de presupuesto.
      */
     public function getHistory(int $userId): array
     {
@@ -39,7 +45,12 @@ class BudgetHistoryModel extends BaseModel
     }
 
     /**
-     * Presupuesto mensual vigente del usuario (null si aún no tiene uno definido).
+     * Obtiene el presupuesto mensual vigente del usuario.
+     *
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @return float|null Monto del presupuesto mensual vigente o null si no está definido o ocurre un error.
      */
     public function getCurrentBudget(int $userId): ?float
     {
@@ -55,7 +66,13 @@ class BudgetHistoryModel extends BaseModel
     }
 
     /**
-     * Actualiza el presupuesto mensual mediante el procedimiento almacenado sp_actualizar_presupuesto.
+     * Actualiza el presupuesto mensual del usuario invocando el procedimiento almacenado `sp_actualizar_presupuesto`.
+     *
+     * El procedimiento actualiza la tabla `usuarios` y registra el cambio en `historial_presupuesto`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param float $newBudget Nuevo monto de presupuesto mensual.
+     * @return bool True si la actualización se ejecutó correctamente; false en caso de error.
      */
     public function updateMonthlyBudget(int $userId, float $newBudget): bool
     {
@@ -67,9 +84,13 @@ class BudgetHistoryModel extends BaseModel
     }
 
     /**
-     * Uso del presupuesto del mes actual agrupado por categoría.
+     * Calcula el uso del presupuesto del mes actual agrupado por categoría.
      *
-     * @return array<int, array{id_categoria: int, categoria: string, asignado: float, gastado: float}>
+     * Consulta las tablas `categorias`, `rubros` y `movimientos`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional (por defecto el día actual).
+     * @return array<int, array{id_categoria: int, categoria: string, asignado: float, gastado: float}> Resumen por categoría con monto asignado y gastado.
      */
     public function getBudgetUsage(int $userId, ?DateTimeImmutable $today = null): array
     {
@@ -113,7 +134,13 @@ class BudgetHistoryModel extends BaseModel
     }
 
     /**
-     * Cupo máximo asignado a los rubros del usuario en algún mes desde el mes actual.
+     * Calcula el cupo máximo asignado a los rubros del usuario en algún mes desde el mes actual en adelante.
+     *
+     * Consulta las tablas `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional (por defecto el día actual).
+     * @return float Monto máximo mensual comprometido entre rubros vigentes/futuros, o `0.0` si falla la consulta.
      */
     public function getMaxMonthlyAllocated(int $userId, ?DateTimeImmutable $today = null): float
     {
@@ -171,9 +198,13 @@ class BudgetHistoryModel extends BaseModel
     }
 
     /**
-     * Obtiene los meses (YYYY-MM) con movimientos registrados o rubros activos.
+     * Obtiene los periodos (`YYYY-MM`) con movimientos registrados o rubros activos del usuario.
      *
-     * @return array<int, string>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`. Si no existen periodos o falla la consulta,
+     * devuelve al menos el periodo del mes actual.
+     *
+     * @param int $userId Identificador del usuario.
+     * @return array<int, string> Lista ordenada descendentemente de periodos en formato `YYYY-MM`.
      */
     public function getMonthsWithMovements(int $userId): array
     {
@@ -224,9 +255,13 @@ class BudgetHistoryModel extends BaseModel
     }
 
     /**
-     * Obtiene el reporte financiero mensual (ingresos, gastos, balance y transacciones).
+     * Obtiene el reporte financiero mensual (ingresos, gastos, balance y detalle de transacciones).
      *
-     * @return array{transacciones: array<int, array<string, mixed>>, totalIngresos: float, totalGastos: float, balance: float}
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param string $period Periodo mensual en formato `YYYY-MM`.
+     * @return array{transacciones: array<int, array<string, mixed>>, totalIngresos: float, totalGastos: float, balance: float} Estructura con transacciones y totales del periodo.
      */
     public function getMonthlyFinancialReport(int $userId, string $period): array
     {
@@ -271,8 +306,11 @@ class BudgetHistoryModel extends BaseModel
     /**
      * Obtiene los movimientos filtrados del usuario para exportar a CSV o PDF.
      *
-     * @param array{desde?: string, hasta?: string, tipo?: string} $filters
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param array{desde?: string, hasta?: string, tipo?: string} $filters Filtros opcionales por fecha inicial (`desde`), fecha final (`hasta`) y tipo (`ingreso`|`gasto`).
+     * @return array<int, array<string, mixed>> Lista de movimientos con nombre de rubro y categoría.
      */
     public function getMovementsForExport(int $userId, array $filters = []): array
     {
@@ -319,6 +357,12 @@ class BudgetHistoryModel extends BaseModel
         }
     }
 
+    /**
+     * Convierte una fecha `YYYY-MM...` en un índice entero absoluto de mes para comparar rangos.
+     *
+     * @param string $date Cadena de fecha que inicia con `YYYY-MM`.
+     * @return int|null Índice de mes calculado o null si el formato no coincide.
+     */
     private function monthIndex(string $date): ?int
     {
         if (preg_match('/^(\d{4})-(\d{2})/', $date, $m) !== 1) {

@@ -17,13 +17,27 @@ use Throwable;
  */
 class TransactionModel extends BaseModel
 {
+    /**
+     * Lista de identificadores de periodo aceptados en el filtro de movimientos.
+     *
+     * @var array<int, string>
+     */
     public const PERIODOS_VALIDOS = ['all', 'today', 'last_7', 'last_30', 'this_month', 'last_month', 'custom'];
+
+    /**
+     * Porcentaje de consumo del presupuesto mensual a partir del cual se emite alerta preventiva.
+     *
+     * @var int
+     */
     public const UMBRAL_ALERTA_PRESUPUESTO = 80;
 
     /**
      * Obtiene las categorías del usuario para el filtro del historial.
      *
-     * @return array<int, array<string, mixed>>
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, array<string, mixed>> Listado de categorías ordenadas alfabéticamente.
      */
     public function getCategoriesForFilter(int $userId): array
     {
@@ -42,7 +56,10 @@ class TransactionModel extends BaseModel
     /**
      * Obtiene los rubros del usuario para poblar el selector en formularios.
      *
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<int, array<string, mixed>> Listado de rubros con su categoría asociada.
      */
     public function getRubrosForSelect(int $userId): array
     {
@@ -61,6 +78,12 @@ class TransactionModel extends BaseModel
 
     /**
      * Verifica si un rubro pertenece a alguna categoría del usuario indicado.
+     *
+     * Consulta las tablas `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param int $rubroId Identificador del rubro a validar.
+     * @return bool True si el rubro pertenece al usuario, false en caso contrario.
      */
     public function rubroBelongsToUser(int $userId, int $rubroId): bool
     {
@@ -85,8 +108,11 @@ class TransactionModel extends BaseModel
      * Lista los movimientos filtrados del usuario junto con rubro, categoría
      * y la entidad polimórfica Ingreso/Gasto instanciada.
      *
-     * @param array<string, mixed> $filters
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param array<string, mixed> $filters Filtros opcionales (`desde`, `hasta`, `tipo`, `categoria`).
+     * @return array<int, array<string, mixed>> Lista de movimientos con la clave `entidad` instanciada.
      */
     public function getFiltered(int $userId, array $filters = []): array
     {
@@ -138,8 +164,11 @@ class TransactionModel extends BaseModel
     /**
      * Devuelve el historial filtrado como lista de objetos Ingreso/Gasto.
      *
-     * @param array<string, mixed> $filters
-     * @return array<int, Movimiento>
+     * Delega en `getFiltered()` consultando las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param array<string, mixed> $filters Filtros opcionales (`desde`, `hasta`, `tipo`, `categoria`).
+     * @return array<int, Movimiento> Lista de entidades `Movimiento` (`Ingreso` o `Gasto`).
      */
     public function getEntitiesFiltered(int $userId, array $filters = []): array
     {
@@ -152,7 +181,11 @@ class TransactionModel extends BaseModel
     /**
      * Obtiene un movimiento del usuario por su ID (con entidad Ingreso/Gasto).
      *
-     * @return array<string, mixed>|null
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param int $movementId Identificador del movimiento buscado.
+     * @return array<string, mixed>|null Datos del movimiento con la entidad instanciada o null si no existe.
      */
     public function findById(int $userId, int $movementId): ?array
     {
@@ -185,6 +218,12 @@ class TransactionModel extends BaseModel
 
     /**
      * Obtiene la entidad Ingreso/Gasto de un movimiento del usuario por su ID.
+     *
+     * Delega en `findById()` consultando las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param int $movementId Identificador del movimiento buscado.
+     * @return Movimiento|null Entidad `Ingreso` o `Gasto`, o null si no existe.
      */
     public function findEntityById(int $userId, int $movementId): ?Movimiento
     {
@@ -195,6 +234,12 @@ class TransactionModel extends BaseModel
 
     /**
      * Inserta un movimiento (Ingreso o Gasto) validando que el rubro pertenezca al usuario.
+     *
+     * Valida pertenencia sobre `rubros` y `categorias` (vía `rubroBelongsToUser()`) e inserta en la tabla `movimientos`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param Movimiento $movimiento Entidad `Ingreso` o `Gasto` a persistir.
+     * @return bool True si el movimiento se insertó correctamente, false en caso contrario.
      */
     public function create(int $userId, Movimiento $movimiento): bool
     {
@@ -220,6 +265,13 @@ class TransactionModel extends BaseModel
 
     /**
      * Actualiza un movimiento existente verificando pertenencia del movimiento y del rubro al usuario.
+     *
+     * Consulta las tablas `movimientos`, `rubros` y `categorias` (vía `findById()` y `rubroBelongsToUser()`)
+     * y actualiza la tabla `movimientos`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param Movimiento $movimiento Entidad `Ingreso` o `Gasto` con ID y nuevos valores.
+     * @return bool True si la actualización fue exitosa, false en caso contrario.
      */
     public function update(int $userId, Movimiento $movimiento): bool
     {
@@ -261,8 +313,11 @@ class TransactionModel extends BaseModel
     /**
      * Resume totales de una lista de movimientos usando polimorfismo de Ingreso/Gasto.
      *
-     * @param array<int, array<string, mixed>|Movimiento> $movimientos
-     * @return array{total: int, ingresos: float, gastos: float, saldo: float}
+     * No realiza consultas a la base de datos.
+     *
+     * @param array<int, array<string, mixed>|Movimiento> $movimientos Lista de arreglos asociativos o entidades `Movimiento`.
+     * @return array{total: int, ingresos: float, gastos: float, saldo: float} Conteo y totales redondeados a 2 decimales.
+     * @throws \InvalidArgumentException Si algún elemento en formato arreglo no puede convertirse mediante `Movimiento::fromArray()`.
      */
     public function summarize(array $movimientos): array
     {
@@ -296,9 +351,14 @@ class TransactionModel extends BaseModel
 
     /**
      * Evalúa el nivel de alerta del presupuesto mensual comparando el gasto del mes actual
-     * contra usuarios.presupuesto_mensual.
+     * contra `usuarios.presupuesto_mensual`.
      *
-     * @return array{nivel: string, gastado: float, presupuesto: float, porcentaje: float, disponible: float}
+     * Consulta la tabla `usuarios` (vía `getCurrentMonthlyBudget()`) y las tablas `movimientos`,
+     * `rubros` y `categorias` (vía `getCurrentMonthExpenses()`).
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional para calcular el mes actual.
+     * @return array{nivel: string, gastado: float, presupuesto: float, porcentaje: float, disponible: float} Estado de alerta presupuestal.
      */
     public function evaluateBudgetAlert(int $userId, ?DateTimeImmutable $today = null): array
     {
@@ -337,6 +397,13 @@ class TransactionModel extends BaseModel
     /**
      * Genera los parámetros de URL para la alerta visual cuando un gasto del mes actual
      * supera el 80 % o el 100 % del presupuesto mensual.
+     *
+     * Delega en `evaluateBudgetAlert()` consultando las tablas `usuarios`, `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param Movimiento $movimiento Movimiento recién registrado o actualizado.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional para determinar el mes actual.
+     * @return string Cadena de parámetros query (`&excede=1...` o `&alerta80=1...`) o cadena vacía si no aplica alerta.
      */
     public function budgetAlertQueryParams(int $userId, Movimiento $movimiento, ?DateTimeImmutable $today = null): string
     {
@@ -364,9 +431,11 @@ class TransactionModel extends BaseModel
     /**
      * Normaliza y valida los filtros GET del historial de movimientos.
      *
-     * @param array<string, mixed> $input
-     * @param array<int, array<string, mixed>> $categories
-     * @return array{periodo: string, desde: string, hasta: string, tipo: string, categoria: int, error: string}
+     * No realiza consultas a la base de datos.
+     *
+     * @param array<string, mixed> $input Datos crudos de entrada (por ejemplo, parámetros GET).
+     * @param array<int, array<string, mixed>> $categories Categorías válidas del usuario para validar `categoria`.
+     * @return array{periodo: string, desde: string, hasta: string, tipo: string, categoria: int, error: string} Filtros normalizados.
      */
     public function normalizeFilters(array $input, array $categories = []): array
     {
@@ -449,7 +518,10 @@ class TransactionModel extends BaseModel
     /**
      * Indica si hay al menos un filtro activo aplicado.
      *
-     * @param array<string, mixed> $filters
+     * No realiza consultas a la base de datos.
+     *
+     * @param array<string, mixed> $filters Arreglo de filtros normalizados.
+     * @return bool True si existe algún criterio de filtrado activo.
      */
     public function hasActiveFilters(array $filters): bool
     {
@@ -460,7 +532,12 @@ class TransactionModel extends BaseModel
     }
 
     /**
-     * Valida una fecha de filtro en formato Y-m-d.
+     * Valida una fecha de filtro en formato `Y-m-d`.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param mixed $value Valor recibido como fecha de filtro.
+     * @return string Fecha válida en formato `Y-m-d` o cadena vacía si es inválida.
      */
     public function validateFilterDate(mixed $value): string
     {
@@ -474,7 +551,12 @@ class TransactionModel extends BaseModel
     }
 
     /**
-     * Convierte una fecha de formulario ('Y-m-d\TH:i', 'Y-m-d H:i[:s]') a 'Y-m-d H:i:s'.
+     * Convierte una fecha de formulario (`Y-m-d\TH:i`, `Y-m-d H:i[:s]`) a `Y-m-d H:i:s`.
+     *
+     * No realiza consultas a la base de datos.
+     *
+     * @param mixed $value Cadena de fecha y hora enviada desde el formulario.
+     * @return string|null Fecha normalizada en formato `Y-m-d H:i:s` o null si es inválida.
      */
     public function normalizeMovementDate(mixed $value): ?string
     {
@@ -495,6 +577,14 @@ class TransactionModel extends BaseModel
         return null;
     }
 
+    /**
+     * Obtiene el presupuesto mensual configurado para el usuario.
+     *
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return float|null Presupuesto mensual o null si no está definido o ocurre un error.
+     */
     private function getCurrentMonthlyBudget(int $userId): ?float
     {
         $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ? LIMIT 1';
@@ -508,6 +598,15 @@ class TransactionModel extends BaseModel
         }
     }
 
+    /**
+     * Calcula el total de gastos del usuario acumulados en el mes actual.
+     *
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional para determinar el mes actual.
+     * @return float Total gastado durante el mes (0.0 si no hay gastos o ocurre un error).
+     */
     private function getCurrentMonthExpenses(int $userId, ?DateTimeImmutable $today = null): float
     {
         $now   = $today ?? new DateTimeImmutable('today');

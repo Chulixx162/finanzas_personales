@@ -15,10 +15,20 @@ use InvalidArgumentException;
  */
 final class EntityValidator
 {
+    /**
+     * Límite máximo permitido para columnas SQL de tipo DECIMAL(12,2).
+     *
+     * @var float
+     */
     public const MAX_DECIMAL_12_2 = 9999999999.99;
 
     /**
      * Valida un identificador entero positivo (INT AUTO_INCREMENT / FK).
+     *
+     * @param int $value Valor entero a validar.
+     * @param string $field Nombre del campo utilizado en mensajes de error.
+     * @return int Entero positivo validado.
+     * @throws InvalidArgumentException Si `$value` es menor o igual que cero.
      */
     public static function validatePositiveInt(int $value, string $field): int
     {
@@ -33,6 +43,12 @@ final class EntityValidator
 
     /**
      * Valida una cadena obligatoria, aplicando trim y verificando longitud máxima.
+     *
+     * @param string $value Cadena de entrada a validar.
+     * @param string $field Nombre del campo utilizado en mensajes de error.
+     * @param int $maxLength Longitud máxima permitida en caracteres UTF-8.
+     * @return string Cadena recortada y validada.
+     * @throws InvalidArgumentException Si la cadena está vacía o supera `$maxLength`.
      */
     public static function validateRequiredString(string $value, string $field, int $maxLength): string
     {
@@ -55,6 +71,12 @@ final class EntityValidator
 
     /**
      * Valida una cadena opcional (nullable); convierte cadenas vacías en null.
+     *
+     * @param string|null $value Cadena opcional de entrada.
+     * @param string $field Nombre del campo utilizado en mensajes de error.
+     * @param int $maxLength Longitud máxima permitida en caracteres UTF-8.
+     * @return string|null Cadena recortada o null si es nula/vacía.
+     * @throws InvalidArgumentException Si la cadena no nula supera `$maxLength`.
      */
     public static function validateOptionalString(?string $value, string $field, int $maxLength): ?string
     {
@@ -79,6 +101,12 @@ final class EntityValidator
 
     /**
      * Valida un valor monetario DECIMAL(12,2) según si debe ser >= 0 o > 0.
+     *
+     * @param float $value Monto numérico a validar.
+     * @param string $field Nombre del campo utilizado en mensajes de error.
+     * @param bool $strictlyPositive Indica si el monto debe ser estrictamente mayor que cero.
+     * @return float Monto redondeado a dos decimales.
+     * @throws InvalidArgumentException Si no es finito, incumple el signo requerido o excede `MAX_DECIMAL_12_2`.
      */
     public static function validateDecimal(float $value, string $field, bool $strictlyPositive = false): float
     {
@@ -113,6 +141,12 @@ final class EntityValidator
 
     /**
      * Convierte una fecha/hora (string o DateTimeInterface) en DateTimeImmutable.
+     *
+     * @param DateTimeInterface|string $value Fecha u hora de entrada.
+     * @param string $field Nombre del campo utilizado en mensajes de error.
+     * @param bool $dateOnly Indica si debe normalizarse la hora a `00:00:00`.
+     * @return DateTimeImmutable Instancia inmutable de fecha y hora.
+     * @throws InvalidArgumentException Si la cadena está vacía o tiene un formato de fecha inválido.
      */
     public static function parseDateTime(DateTimeInterface|string $value, string $field, bool $dateOnly = false): DateTimeImmutable
     {

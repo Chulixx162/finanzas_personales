@@ -9,23 +9,49 @@ use App\Services\CategoryService;
 
 /**
  * Controlador POO para CRUD y listado de categorías.
+ *
+ * Atiende el adaptador `controllers/categoriesController.php` y las vistas en `views/categories/`.
  */
 class CategoryController
 {
+    /**
+     * Ruta relativa de la vista principal de listado de categorías.
+     *
+     * @var string
+     */
     private const LIST_VIEW = 'views/categories/index.php';
 
+    /**
+     * Servicio de negocio para la gestión de categorías de usuario.
+     *
+     * @var CategoryService
+     */
     private CategoryService $service;
 
+    /**
+     * Inicializa el controlador con el servicio de categorías.
+     *
+     * @param ?CategoryService $service Servicio de categorías (opcional, se instancia por defecto).
+     */
     public function __construct(?CategoryService $service = null)
     {
         $this->service = $service ?? new CategoryService();
     }
 
     /**
-     * Despacha la acción solicitada (store, update, delete, edit o index).
+     * Despacha la acción solicitada (`store`, `update`, `delete`, `edit` o `index`).
      *
-     * @param array<string, mixed> $query
-     * @param array<string, mixed> $post
+     * Ruta/Acción: `GET|POST controllers/categoriesController.php?action=index|store|update|delete|edit`.
+     * Validaciones: exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}), requiere método HTTP POST
+     * para `store` y `update` (redirigiendo al listado si no coincide), normaliza `nombre` y `descripcion` como cadenas
+     * y delega las reglas de longitud/unicidad y pertenencia al usuario a {@see CategoryService}.
+     * Responsabilidades: ejecuta la operación CRUD o prepara el catálogo/registro en edición y los avisos de vista.
+     *
+     * @param array<string, mixed> $query     Parámetros GET (`action`, `aviso`, `id`).
+     * @param array<string, mixed> $post      Datos POST (`id`, `nombre`, `descripcion`).
+     * @param string               $method    Método HTTP de la petición.
+     * @param ?int                 $userId    ID del usuario autenticado (opcional).
+     * @param bool                 $terminate Indica si debe ejecutar redirección HTTP y terminar en acciones con redirect.
      * @return array{
      *     action: string,
      *     mensajes: array<string, array{0: string, 1: string}>,
@@ -33,7 +59,9 @@ class CategoryController
      *     categorias: array<int, array<string, mixed>>,
      *     categoriaEdit: ?array<string, mixed>,
      *     redirect: ?string
-     * }
+     * } Estado de respuesta con datos para la vista y ruta de redirección si aplica.
+     *
+     * @throws \RuntimeException Si falla la autenticación con callback personalizado o la consulta en base de datos.
      */
     public function handle(
         array $query = [],

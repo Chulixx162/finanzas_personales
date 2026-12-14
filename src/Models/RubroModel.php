@@ -8,13 +8,18 @@ use Throwable;
 
 /**
  * Modelo POO (PDO) para CRUD de rubros, totales de movimientos y consulta de cupo presupuestal.
+ *
+ * Opera sobre las tablas `rubros`, `categorias`, `movimientos` y `usuarios`.
  */
 class RubroModel extends BaseModel
 {
     /**
-     * Lista todos los rubros del usuario con su categoría y totales de ingresos/gastos.
+     * Lista todos los rubros del usuario con su categoría y totales acumulados de ingresos y gastos.
      *
-     * @return array<int, array<string, mixed>>
+     * Consulta las tablas `rubros`, `categorias` y `movimientos`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array<string, mixed>> Lista de rubros ordenados por categoría y nombre.
      */
     public function findAllByUser(int $userId): array
     {
@@ -52,9 +57,13 @@ class RubroModel extends BaseModel
     }
 
     /**
-     * Obtiene un rubro por su ID verificando pertenencia al usuario.
+     * Obtiene un rubro por su ID verificando que pertenezca al usuario.
      *
-     * @return array<string, mixed>|null
+     * Consulta las tablas `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a consultar.
+     * @return array<string, mixed>|null Datos del rubro o null si no existe o no pertenece al usuario.
      */
     public function findById(int $userId, int $rubroId): ?array
     {
@@ -73,9 +82,12 @@ class RubroModel extends BaseModel
     }
 
     /**
-     * Obtiene las categorías del usuario para poblar selectores.
+     * Obtiene las categorías del usuario ordenadas alfabéticamente para poblar selectores.
      *
-     * @return array<int, array{id_categoria: int|string, nombre: string}>
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array{id_categoria: int|string, nombre: string}> Lista de categorías del usuario.
      */
     public function getCategoriesForSelect(int $userId): array
     {
@@ -90,6 +102,16 @@ class RubroModel extends BaseModel
 
     /**
      * Crea un nuevo rubro validando que la categoría pertenezca al usuario.
+     *
+     * Inserta en la tabla `rubros` comprobando propiedad en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría asociada.
+     * @param string $name Nombre del rubro.
+     * @param float $projectedAmount Monto proyectado para el rubro.
+     * @param string $startDate Fecha de inicio de vigencia (`YYYY-MM-DD`).
+     * @param string $endDate Fecha de fin de vigencia (`YYYY-MM-DD`).
+     * @return bool True si se insertó exactamente un registro; false en caso contrario o error.
      */
     public function create(
         int $userId,
@@ -114,7 +136,18 @@ class RubroModel extends BaseModel
     }
 
     /**
-     * Actualiza un rubro existente perteneciente al usuario.
+     * Actualiza un rubro existente perteneciente al usuario y valida la propiedad de la nueva categoría.
+     *
+     * Consulta la tabla `categorias` y actualiza la tabla `rubros`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a actualizar.
+     * @param int $categoryId Identificador de la categoría asignada.
+     * @param string $name Nuevo nombre del rubro.
+     * @param float $projectedAmount Nuevo monto proyectado.
+     * @param string $startDate Nueva fecha de inicio (`YYYY-MM-DD`).
+     * @param string $endDate Nueva fecha de fin (`YYYY-MM-DD`).
+     * @return bool True si la actualización se realizó correctamente; false en caso contrario o error.
      */
     public function update(
         int $userId,
@@ -154,9 +187,13 @@ class RubroModel extends BaseModel
     }
 
     /**
-     * Elimina un rubro verificando previamente que no tenga movimientos asociados.
+     * Elimina un rubro verificando previamente su pertenencia y que no tenga movimientos asociados.
      *
-     * @return array{success: bool, message?: string}
+     * Consulta la tabla `movimientos` y elimina en la tabla `rubros`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $rubroId Identificador del rubro a eliminar.
+     * @return array{success: bool, message?: string} Resultado de la operación con mensaje descriptivo en caso de fallo.
      */
     public function delete(int $userId, int $rubroId): array
     {
@@ -186,9 +223,13 @@ class RubroModel extends BaseModel
     }
 
     /**
-     * Obtiene el presupuesto mensual del usuario y la lista cruda de sus rubros activos (excluyendo uno opcional).
+     * Obtiene el presupuesto mensual del usuario y la lista cruda de sus rubros (excluyendo uno opcional).
      *
-     * @return array{presupuesto: ?float, rawRubros: array<int, array<string, mixed>>}
+     * Consulta las tablas `usuarios`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $excludeRubroId Identificador de un rubro a excluir (por ejemplo, al editarlo; 0 si no aplica).
+     * @return array{presupuesto: ?float, rawRubros: array<int, array<string, mixed>>} Presupuesto mensual vigente y rubros crudos del usuario.
      */
     public function getBudgetAndRubrosRaw(int $userId, int $excludeRubroId = 0): array
     {

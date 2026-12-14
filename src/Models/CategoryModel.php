@@ -8,13 +8,19 @@ use Throwable;
 
 /**
  * Modelo POO (PDO) para CRUD y validaciones de categorías por usuario.
+ *
+ * Opera sobre la tabla `categorias` e invoca los procedimientos almacenados
+ * `sp_categoria_nombre_existe` y `sp_contar_relaciones_categoria`.
  */
 class CategoryModel extends BaseModel
 {
     /**
      * Lista todas las categorías del usuario ordenadas de la más reciente a la más antigua.
      *
-     * @return array<int, array{id: int, nombre: string, descripcion: string}>
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @return array<int, array{id: int, nombre: string, descripcion: string}> Lista de categorías del usuario.
      */
     public function findAllByUser(int $userId): array
     {
@@ -36,7 +42,11 @@ class CategoryModel extends BaseModel
     /**
      * Obtiene una categoría específica verificando que pertenezca al usuario.
      *
-     * @return array{id: int, nombre: string, descripcion: string}|null
+     * Consulta la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a consultar.
+     * @return array{id: int, nombre: string, descripcion: string}|null Datos de la categoría o null si no existe.
      */
     public function findById(int $userId, int $categoryId): ?array
     {
@@ -61,6 +71,13 @@ class CategoryModel extends BaseModel
 
     /**
      * Crea una nueva categoría para el usuario.
+     *
+     * Inserta un registro en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param string $name Nombre de la categoría.
+     * @param string $description Descripción de la categoría.
+     * @return bool True si la inserción fue exitosa; false en caso de error.
      */
     public function create(int $userId, string $name, string $description): bool
     {
@@ -74,7 +91,15 @@ class CategoryModel extends BaseModel
     }
 
     /**
-     * Actualiza el nombre y descripción de una categoría perteneciente al usuario.
+     * Actualiza el nombre y la descripción de una categoría perteneciente al usuario.
+     *
+     * Actualiza la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a actualizar.
+     * @param string $name Nuevo nombre de la categoría.
+     * @param string $description Nueva descripción de la categoría.
+     * @return bool True si la actualización se ejecutó correctamente; false en caso de error.
      */
     public function update(int $userId, int $categoryId, string $name, string $description): bool
     {
@@ -89,6 +114,12 @@ class CategoryModel extends BaseModel
 
     /**
      * Elimina una categoría perteneciente al usuario.
+     *
+     * Elimina el registro correspondiente en la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a eliminar.
+     * @return bool True si la eliminación se ejecutó correctamente; false en caso de error.
      */
     public function delete(int $userId, int $categoryId): bool
     {
@@ -102,7 +133,14 @@ class CategoryModel extends BaseModel
     }
 
     /**
-     * Indica si el usuario ya tiene otra categoría con ese nombre.
+     * Indica si el usuario ya tiene otra categoría registrada con el mismo nombre.
+     *
+     * Invoca el procedimiento almacenado `sp_categoria_nombre_existe` sobre la tabla `categorias`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param string $name Nombre de categoría a verificar.
+     * @param int $excludeId ID de categoría a excluir de la búsqueda (útil en edición; 0 para creación).
+     * @return bool True si existe otra categoría con ese nombre; false en caso contrario o error.
      */
     public function nameExists(int $userId, string $name, int $excludeId = 0): bool
     {
@@ -116,9 +154,13 @@ class CategoryModel extends BaseModel
     }
 
     /**
-     * Cuenta cuántos rubros y movimientos dependen de la categoría.
+     * Cuenta cuántos rubros y movimientos dependen de la categoría indicada.
      *
-     * @return array{rubros: int, movimientos: int}
+     * Invoca el procedimiento almacenado `sp_contar_relaciones_categoria` sobre `rubros` y `movimientos`.
+     *
+     * @param int $userId Identificador del usuario propietario.
+     * @param int $categoryId Identificador de la categoría a evaluar.
+     * @return array{rubros: int, movimientos: int} Conteo de rubros y movimientos asociados.
      */
     public function countRelations(int $userId, int $categoryId): array
     {

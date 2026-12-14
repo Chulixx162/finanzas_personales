@@ -10,9 +10,13 @@ namespace App\Models;
 class ProfileModel extends BaseModel
 {
     /**
-     * Obtiene los datos públicos del usuario por su ID mediante sp_obtener_usuario_por_id.
+     * Obtiene los datos públicos del usuario por su ID.
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_usuario_por_id`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<string, mixed>|null Datos públicos del usuario o null si no existe.
+     * @throws \InvalidArgumentException|\PDOException|\RuntimeException Si falla la invocación al procedimiento almacenado.
      */
     public function findById(int $userId): ?array
     {
@@ -20,9 +24,13 @@ class ProfileModel extends BaseModel
     }
 
     /**
-     * Obtiene el hash de contraseña actual del usuario mediante sp_obtener_credenciales_usuario.
+     * Obtiene el hash de contraseña actual del usuario.
      *
-     * @return array<string, mixed>|null
+     * Invoca el procedimiento almacenado `sp_obtener_credenciales_usuario`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array<string, mixed>|null Fila con credenciales del usuario o null si no existe.
+     * @throws \InvalidArgumentException|\PDOException|\RuntimeException Si falla la invocación al procedimiento almacenado.
      */
     public function getCredentials(int $userId): ?array
     {
@@ -30,7 +38,16 @@ class ProfileModel extends BaseModel
     }
 
     /**
-     * Actualiza nombre, correo y opcionalmente la contraseña mediante sp_actualizar_usuario.
+     * Actualiza nombre, correo y opcionalmente la contraseña del usuario.
+     *
+     * Invoca el procedimiento almacenado `sp_actualizar_usuario`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @param string $nombre Nuevo nombre completo del usuario.
+     * @param string $correo Nuevo correo electrónico del usuario.
+     * @param string $newPassword Nueva contraseña en texto plano (cadena vacía para mantener la actual).
+     * @return bool True si el procedimiento almacenado finalizó correctamente.
+     * @throws \InvalidArgumentException|\PDOException|\RuntimeException Si falla la invocación al procedimiento almacenado.
      */
     public function updateProfile(
         int $userId,
@@ -49,7 +66,13 @@ class ProfileModel extends BaseModel
     }
 
     /**
-     * Elimina al usuario y todos sus datos asociados mediante sp_eliminar_usuario.
+     * Elimina al usuario y todos sus datos asociados.
+     *
+     * Invoca el procedimiento almacenado `sp_eliminar_usuario`.
+     *
+     * @param int $userId Identificador del usuario autenticado.
+     * @return bool True si se eliminó al menos un registro de usuario.
+     * @throws \InvalidArgumentException|\PDOException|\RuntimeException Si falla la invocación al procedimiento almacenado.
      */
     public function deleteAccount(int $userId): bool
     {

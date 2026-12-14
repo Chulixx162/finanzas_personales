@@ -7,10 +7,19 @@ namespace App\Models;
 use Throwable;
 
 /**
- * Modelo POO (PDO) para consultas del dashboard y datos de gráficos.
+ * Modelo POO (PDO) para consultas del dashboard principal y generación de datos para gráficos.
+ *
+ * Opera sobre las tablas `usuarios`, `movimientos`, `rubros` y `categorias`, e invoca los
+ * procedimientos almacenados `sp_dashboard_resumen`, `sp_dashboard_balance_mensual`,
+ * `sp_dashboard_gastos_categoria` y `sp_dashboard_presupuesto_categoria`.
  */
 class DashboardModel extends BaseModel
 {
+    /**
+     * Lista blanca de procedimientos almacenados permitidos para el dashboard.
+     *
+     * @var array<int, string>
+     */
     private const ALLOWED_PROCEDURES = [
         'sp_dashboard_resumen',
         'sp_dashboard_balance_mensual',
@@ -19,9 +28,12 @@ class DashboardModel extends BaseModel
     ];
 
     /**
-     * Obtiene datos básicos del usuario para validar sesión activa.
+     * Obtiene datos básicos del usuario para validar la sesión activa y mostrar su perfil.
      *
-     * @return array{id_usuario: int, nombre: string, correo: string, presupuesto_mensual: float}|null
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @return array{id_usuario: int, nombre: string, correo: string, presupuesto_mensual: float}|null Datos del usuario o null si no existe o falla la consulta.
      */
     public function getUserById(int $userId): ?array
     {
@@ -46,9 +58,14 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * Resumen de ingresos y gastos del usuario (la fecha final es exclusiva).
+     * Obtiene el resumen de ingresos y gastos del usuario en el rango indicado (fecha final exclusiva).
      *
-     * @return array{ingresos: float, gastos: float}
+     * Invoca el procedimiento almacenado `sp_dashboard_resumen`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param string $start Fecha de inicio inclusiva (`YYYY-MM-DD`).
+     * @param string $end Fecha de fin exclusiva (`YYYY-MM-DD`).
+     * @return array{ingresos: float, gastos: float} Totales acumulados de ingresos y gastos.
      */
     public function getMonthlySummary(int $userId, string $start, string $end): array
     {
@@ -66,6 +83,11 @@ class DashboardModel extends BaseModel
 
     /**
      * Obtiene el presupuesto mensual vigente del usuario.
+     *
+     * Consulta la tabla `usuarios`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @return float Monto del presupuesto mensual vigente o `0.0` si no está definido o falla la consulta.
      */
     public function getUserBudget(int $userId): float
     {
@@ -79,9 +101,14 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * Movimientos recientes del usuario en el periodo indicado.
+     * Obtiene los movimientos recientes del usuario en el periodo indicado (fecha final exclusiva).
      *
-     * @return array<int, array{0: string, 1: string, 2: string, 3: string, 4: float}>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param string $start Fecha de inicio inclusiva (`YYYY-MM-DD`).
+     * @param string $end Fecha de fin exclusiva (`YYYY-MM-DD`).
+     * @return array<int, array{0: string, 1: string, 2: string, 3: string, 4: float}> Lista indexada de movimientos `[fecha, descripcion, categoria, tipo, monto]`.
      */
     public function getRecentMovements(int $userId, string $start, string $end): array
     {
@@ -121,9 +148,14 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * Ingresos y gastos agrupados por año y mes.
+     * Obtiene los ingresos y gastos agrupados por año y mes dentro del periodo.
      *
-     * @return array<int, array<string, mixed>>
+     * Invoca el procedimiento almacenado `sp_dashboard_balance_mensual`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param string $start Fecha de inicio inclusiva (`YYYY-MM-DD`).
+     * @param string $end Fecha de fin exclusiva (`YYYY-MM-DD`).
+     * @return array<int, array<string, mixed>> Serie mensual de balances.
      */
     public function getMonthlyBalance(int $userId, string $start, string $end): array
     {
@@ -131,9 +163,14 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * Gastos del periodo agrupados por categoría.
+     * Obtiene los gastos del periodo agrupados por categoría.
      *
-     * @return array<int, array{categoria: string, total: float}>
+     * Invoca el procedimiento almacenado `sp_dashboard_gastos_categoria`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param string $start Fecha de inicio inclusiva (`YYYY-MM-DD`).
+     * @param string $end Fecha de fin exclusiva (`YYYY-MM-DD`).
+     * @return array<int, array{categoria: string, total: float}> Gastos agrupados por categoría.
      */
     public function getExpensesByCategory(int $userId, string $start, string $end): array
     {
@@ -146,9 +183,14 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * Presupuesto proyectado frente al gasto real por categoría.
+     * Compara el presupuesto proyectado frente al gasto real por categoría en el periodo.
      *
-     * @return array<int, array{categoria: string, presupuestado: float, gastado: float}>
+     * Invoca el procedimiento almacenado `sp_dashboard_presupuesto_categoria`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @param string $start Fecha de inicio inclusiva (`YYYY-MM-DD`).
+     * @param string $end Fecha de fin exclusiva (`YYYY-MM-DD`).
+     * @return array<int, array{categoria: string, presupuestado: float, gastado: float}> Comparativo presupuestado vs. gastado por categoría.
      */
     public function getBudgetByCategory(int $userId, string $start, string $end): array
     {
@@ -162,9 +204,12 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * Todos los movimientos del usuario para filtros en tabla.
+     * Obtiene todos los movimientos históricos del usuario para filtros en tabla.
      *
-     * @return array<int, array{fecha_iso: string, fecha: string, descripcion: string, categoria: string, rubro: string, tipo: string, monto: float}>
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     *
+     * @param int $userId Identificador del usuario.
+     * @return array<int, array{fecha_iso: string, fecha: string, descripcion: string, categoria: string, rubro: string, tipo: string, monto: float}> Lista completa de movimientos del usuario.
      */
     public function getAllMovements(int $userId): array
     {
@@ -204,7 +249,16 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * @return array<int, array<string, mixed>>|null
+     * Ejecuta un procedimiento almacenado permitido del dashboard validado contra `ALLOWED_PROCEDURES`.
+     *
+     * Puede invocar `sp_dashboard_resumen`, `sp_dashboard_balance_mensual`,
+     * `sp_dashboard_gastos_categoria` o `sp_dashboard_presupuesto_categoria`.
+     *
+     * @param string $procedure Nombre del procedimiento almacenado a ejecutar.
+     * @param int $userId Identificador del usuario.
+     * @param string $start Fecha de inicio inclusiva (`YYYY-MM-DD`).
+     * @param string $end Fecha de fin exclusiva (`YYYY-MM-DD`).
+     * @return array<int, array<string, mixed>>|null Filas retornadas o null si el procedimiento no está permitido o falla.
      */
     private function executeProcedure(string $procedure, int $userId, string $start, string $end): ?array
     {

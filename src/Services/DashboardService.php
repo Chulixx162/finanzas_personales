@@ -9,11 +9,24 @@ use DateTimeImmutable;
 
 /**
  * Servicio POO para preparar resumen, movimientos y series de gráficos del dashboard.
+ *
+ * Consolida los indicadores mensuales (ingresos, gastos, presupuesto y saldo),
+ * movimientos recientes y estructuras seriadas para Chart.js.
  */
 class DashboardService
 {
+    /**
+     * Modelo de consultas agregadas para el tablero principal.
+     *
+     * @var DashboardModel
+     */
     private DashboardModel $model;
 
+    /**
+     * Inicializa el servicio del dashboard.
+     *
+     * @param DashboardModel|null $model Modelo del dashboard (por defecto instancia nueva).
+     */
     public function __construct(?DashboardModel $model = null)
     {
         $this->model = $model ?? new DashboardModel();
@@ -22,7 +35,8 @@ class DashboardService
     /**
      * Verifica la existencia del usuario en BD.
      *
-     * @return array{id_usuario: int, nombre: string, correo: string, presupuesto_mensual: float}|null
+     * @param int $userId Identificador del usuario autenticado.
+     * @return array{id_usuario: int, nombre: string, correo: string, presupuesto_mensual: float}|null Datos básicos del usuario o null si no existe.
      */
     public function findUser(int $userId): ?array
     {
@@ -32,6 +46,12 @@ class DashboardService
     /**
      * Construye todos los indicadores, movimientos y datos de gráficos del dashboard.
      *
+     * Calcula las fronteras del mes actual y la ventana de los últimos 6 meses,
+     * obtiene el resumen financiero, el saldo proyectado (presupuesto + ingresos - gastos)
+     * y delega el armado de series para Chart.js.
+     *
+     * @param int                    $userId Identificador del usuario autenticado.
+     * @param DateTimeImmutable|null $today  Fecha de referencia opcional para pruebas.
      * @return array{
      *     ingresos: float,
      *     gastos: float,
@@ -39,7 +59,8 @@ class DashboardService
      *     saldo: float,
      *     movimientos: array<int, array{0: string, 1: string, 2: string, 3: string, 4: float}>,
      *     datosGraficos: array<string, mixed>
-     * }
+     * } Indicadores del mes, listado reciente y series gráficas.
+     * @throws \Exception Si la fecha inicial calculada no puede procesarse con DateTimeImmutable.
      */
     public function buildDashboardData(int $userId, ?DateTimeImmutable $today = null): array
     {
@@ -73,10 +94,14 @@ class DashboardService
     /**
      * Construye las tres estructuras de datos para Chart.js (últimos 6 meses, categorías y presupuesto).
      *
-     * @param array<int, array<string, mixed>> $monthlyRows
-     * @param array<int, array{categoria: string, total: float}> $categoryRows
-     * @param array<int, array{categoria: string, presupuestado: float, gastado: float}> $budgetRows
-     * @return array<string, mixed>
+     * Rellena con cero los meses sin movimientos dentro de la ventana continua de 6 meses.
+     *
+     * @param array<int, array<string, mixed>>                                         $monthlyRows    Totales de ingresos y gastos agrupados por año y mes.
+     * @param array<int, array{categoria: string, total: float}>                       $categoryRows   Totales de gastos por categoría en el mes.
+     * @param array<int, array{categoria: string, presupuestado: float, gastado: float}> $budgetRows     Comparativo presupuestado vs gastado por categoría.
+     * @param string                                                                   $sixMonthsStart Fecha inicial (Y-m-d) de la serie semestral.
+     * @return array<string, mixed> Series estructuradas bajo claves 'meses', 'categorias' y 'presupuesto'.
+     * @throws \Exception Si $sixMonthsStart tiene un formato inválido para DateTimeImmutable.
      */
     public function buildChartData(
         array $monthlyRows,

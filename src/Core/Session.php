@@ -11,11 +11,16 @@ class Session
 {
     /**
      * Tiempo máximo de inactividad permitido en segundos (30 minutos).
+     *
+     * @var int
      */
     public const INACTIVITY_TIMEOUT = 1800;
 
     /**
      * Inicia la sesión con parámetros seguros (una sola vez) y verifica expiración por inactividad.
+     *
+     * @param int $inactivityTimeout Tiempo máximo de inactividad permitido en segundos.
+     * @return void
      */
     public static function start(int $inactivityTimeout = self::INACTIVITY_TIMEOUT): void
     {
@@ -45,6 +50,8 @@ class Session
 
     /**
      * Indica si la sesión PHP está activa.
+     *
+     * @return bool True si el estado de sesión es `PHP_SESSION_ACTIVE`.
      */
     public static function isActive(): bool
     {
@@ -53,6 +60,9 @@ class Session
 
     /**
      * Regenera el identificador de sesión para prevenir fijación de sesión.
+     *
+     * @param bool $deleteOldSession Indica si debe eliminarse el archivo de sesión anterior.
+     * @return void
      */
     public static function regenerate(bool $deleteOldSession = true): void
     {
@@ -63,6 +73,10 @@ class Session
 
     /**
      * Obtiene un valor almacenado en la sesión.
+     *
+     * @param string $key Clave de sesión a consultar.
+     * @param mixed $default Valor por defecto si la clave no existe.
+     * @return mixed Valor almacenado o `$default`.
      */
     public static function get(string $key, mixed $default = null): mixed
     {
@@ -71,6 +85,10 @@ class Session
 
     /**
      * Almacena un valor en la sesión.
+     *
+     * @param string $key Clave de sesión a escribir.
+     * @param mixed $value Valor a guardar en `$_SESSION`.
+     * @return void
      */
     public static function set(string $key, mixed $value): void
     {
@@ -79,6 +97,9 @@ class Session
 
     /**
      * Verifica si existe una clave en la sesión.
+     *
+     * @param string $key Clave de sesión a comprobar.
+     * @return bool True si la clave existe en `$_SESSION`.
      */
     public static function has(string $key): bool
     {
@@ -87,6 +108,9 @@ class Session
 
     /**
      * Elimina una clave de la sesión.
+     *
+     * @param string $key Clave de sesión a remover.
+     * @return void
      */
     public static function remove(string $key): void
     {
@@ -97,6 +121,9 @@ class Session
 
     /**
      * Registra la marca de tiempo de la última actividad del usuario.
+     *
+     * @param int|null $timestamp Marca de tiempo Unix explícita o null para usar `time()`.
+     * @return void
      */
     public static function touchActivity(?int $timestamp = null): void
     {
@@ -104,7 +131,11 @@ class Session
     }
 
     /**
-     * Segundos restantes antes de que la sesión expire por inactividad.
+     * Calcula los segundos restantes antes de que la sesión expire por inactividad.
+     *
+     * @param int $inactivityTimeout Tiempo máximo de inactividad en segundos.
+     * @param int|null $now Marca de tiempo actual explícita o null para usar `time()`.
+     * @return int Segundos restantes antes de la expiración (0 si no hay usuario o ya expiró).
      */
     public static function remainingSeconds(int $inactivityTimeout = self::INACTIVITY_TIMEOUT, ?int $now = null): int
     {
@@ -120,6 +151,10 @@ class Session
 
     /**
      * Limpia los datos de usuario si superó el tiempo máximo de inactividad.
+     *
+     * @param int $inactivityTimeout Tiempo máximo de inactividad en segundos.
+     * @param int|null $now Marca de tiempo actual explícita o null para usar `time()`.
+     * @return bool True si la sesión expiró por inactividad, false en caso contrario.
      */
     public static function expireIfInactive(int $inactivityTimeout = self::INACTIVITY_TIMEOUT, ?int $now = null): bool
     {
@@ -143,6 +178,8 @@ class Session
 
     /**
      * Envía cabeceras HTTP para evitar caché en páginas privadas.
+     *
+     * @return void
      */
     public static function sendPrivateHeaders(): void
     {
@@ -157,6 +194,8 @@ class Session
 
     /**
      * Cierra y destruye por completo la sesión actual junto con su cookie.
+     *
+     * @return void
      */
     public static function destroy(): void
     {
@@ -181,6 +220,8 @@ class Session
 
     /**
      * Determina si la petición actual se realiza sobre HTTPS (incluyendo proxy inverso).
+     *
+     * @return bool True si la conexión es segura mediante HTTPS.
      */
     private static function isHttps(): bool
     {

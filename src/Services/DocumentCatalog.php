@@ -6,17 +6,39 @@ namespace App\Services;
 
 /**
  * Catálogo orientado a objetos de manuales y anexos del proyecto.
+ *
+ * Define el mapa oficial de documentos disponibles, su ubicación base en disco
+ * y la prioridad de resolución por extensión de archivo.
  */
 class DocumentCatalog
 {
     /**
      * Orden de prioridad al resolver archivos por nombre base.
+     *
+     * @var array<int, string>
      */
     public const EXTENSIONS = ['md', 'pdf', 'docx', 'xlsx', 'sql', 'jpeg', 'mp4'];
 
+    /**
+     * Ruta absoluta al directorio de documentos generales.
+     *
+     * @var string
+     */
     private string $docsDir;
+
+    /**
+     * Ruta absoluta al directorio de videos del catálogo.
+     *
+     * @var string
+     */
     private string $videosDir;
 
+    /**
+     * Inicializa el catálogo resolviendo las carpetas de documentos y videos.
+     *
+     * @param string|null $docsDir   Directorio personalizado para documentos (por defecto public/docs).
+     * @param string|null $videosDir Directorio personalizado para videos (por defecto public/video).
+     */
     public function __construct(?string $docsDir = null, ?string $videosDir = null)
     {
         $root = dirname(__DIR__, 2);
@@ -28,7 +50,7 @@ class DocumentCatalog
     /**
      * Devuelve los grupos y documentos registrados en el catálogo.
      *
-     * @return array<string, array<string, array{0: string, 1: string, 2: string, 3?: string}>>
+     * @return array<string, array<string, array{0: string, 1: string, 2: string, 3?: string}>> Catálogo agrupado por categoría documental.
      */
     public function all(): array
     {
@@ -84,7 +106,11 @@ class DocumentCatalog
     /**
      * Busca el archivo físico de un documento por su clave en el catálogo.
      *
-     * @return array{ruta: string, archivo: string, extension: string}|null
+     * Recorre las extensiones en el orden de prioridad definido por EXTENSIONS
+     * dentro de la carpeta correspondiente (documentos o videos).
+     *
+     * @param string $key Clave identificadora del documento dentro del catálogo.
+     * @return array{ruta: string, archivo: string, extension: string}|null Metadatos del archivo localizado o null si no existe.
      */
     public function find(string $key): ?array
     {
@@ -114,6 +140,9 @@ class DocumentCatalog
 
     /**
      * Devuelve el título legible de un documento o cadena vacía si no existe.
+     *
+     * @param string $key Clave identificadora del documento en el catálogo.
+     * @return string Título descriptivo o cadena vacía si la clave no está registrada.
      */
     public function title(string $key): string
     {
@@ -128,6 +157,9 @@ class DocumentCatalog
 
     /**
      * Indica si el documento existe físicamente en disco.
+     *
+     * @param string $key Clave identificadora del documento en el catálogo.
+     * @return bool True si se localiza un archivo válido en disco para la clave.
      */
     public function exists(string $key): bool
     {
