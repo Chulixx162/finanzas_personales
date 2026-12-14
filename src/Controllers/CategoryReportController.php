@@ -149,6 +149,7 @@ class CategoryReportController
         $exportData        = $this->service->getExportData($resolvedUserId, $query);
         $movimientos       = $exportData['movimientos'];
         $presupuestoActual = $exportData['presupuestoActual'];
+        $filtros           = $exportData['filtros'];
 
         $view = $pdfViewPath ?? dirname(__DIR__, 2) . '/views/reports/print_pdf.php';
         require $view;

@@ -10,20 +10,21 @@ use App\Models\BudgetHistoryModel;
 /**
  * Reglas de negocio para actualización de presupuesto mensual, historial y reportes asociados.
  *
- * Gestiona validaciones CSRF y numéricas del presupuesto, protege los montos ya asignados
- * a rubros activos, arma los datos de vistas de historial y genera exportaciones CSV.
+ * Valida tokens CSRF, formato y límites de montos de presupuesto, controla que no se reduzca
+ * por debajo del máximo mensual ya asignado en rubros, consolida datos para vistas
+ * y genera exportaciones CSV de movimientos filtrados.
  */
 class BudgetHistoryService
 {
     /**
-     * Modelo de persistencia para historial y reportes de presupuesto.
+     * Modelo de persistencia para presupuesto mensual, historial y reportes.
      *
      * @var BudgetHistoryModel
      */
     private BudgetHistoryModel $model;
 
     /**
-     * Inicializa el servicio de historial de presupuesto.
+     * Inicializa el servicio de historial y presupuesto.
      *
      * @param BudgetHistoryModel|null $model Modelo de historial de presupuesto (por defecto instancia nueva).
      */
@@ -53,12 +54,12 @@ class BudgetHistoryService
     /**
      * Resuelve el aviso a mostrar en la vista según la clave de alerta recibida por GET.
      *
-     * Construye dinámicamente el mensaje de error cuando el código es 'menor_asignado'
-     * formateando el monto mínimo requerido en pesos.
+     * Trata de forma especial el código 'menor_asignado' interpolando el mínimo requerido
+     * formateado con separadores de miles.
      *
-     * @param string|null $noticeKey Clave de notificación recibida por parámetro.
-     * @param string|null $minQuery  Monto mínimo asignado enviado cuando $noticeKey es 'menor_asignado'.
-     * @return array{0: string, 1: string}|null Par [tipo, mensaje] o null si no hay aviso válido.
+     * @param string|null $noticeKey Clave de aviso recibida por query string.
+     * @param string|null $minQuery  Monto mínimo mensual asignado en rubros (query param opcional).
+     * @return array{0: string, 1: string}|null Par [tipo, mensaje] o null si la clave no existe.
      */
     public function resolveNotice(?string $noticeKey, ?string $minQuery = null): ?array
     {
@@ -80,14 +81,14 @@ class BudgetHistoryService
     /**
      * Valida y ejecuta la actualización del presupuesto mensual del usuario.
      *
-     * Verifica token CSRF, entrada no vacía, formato monetario permitido, límite máximo
-     * de 10 dígitos significativos, existencia de variación real respecto al valor actual
-     * y restricción de no reducir por debajo del máximo mensual asignado a rubros.
+     * Verifica el token CSRF con Csrf::validate(), comprueba valor no vacío,
+     * formato numérico válido, tope máximo de 10 dígitos significativos, diferencia
+     * respecto al presupuesto vigente y consistencia frente al máximo asignado en rubros.
      *
      * @param int         $userId    Identificador del usuario autenticado.
-     * @param string      $rawBudget Valor de presupuesto ingresado desde el formulario.
+     * @param string      $rawBudget Valor crudo ingresado en el formulario.
      * @param string|null $csrfToken Token CSRF enviado en la petición POST.
-     * @return array{ok: bool, notice: string, min: ?int} Resultado de la operación, código de aviso y mínimo si aplica.
+     * @return array{ok: bool, notice: string, min: ?int} Resultado de la operación, código de aviso y mínimo requerido si aplica.
      */
     public function updateBudget(int $userId, string $rawBudget, ?string $csrfToken): array
     {
@@ -136,11 +137,14 @@ class BudgetHistoryService
     /**
      * Prepara todos los datos requeridos por las vistas de presupuestos e historial.
      *
+     * Consolida el catálogo de mensajes, aviso activo, token CSRF, historial de cambios,
+     * uso porcentual por categorías, meses con movimientos y reporte mensual del periodo activo.
+     *
      * @param int         $userId         Identificador del usuario autenticado.
      * @param string|null $noticeKey      Clave de aviso recibida por GET.
-     * @param string|null $minQuery       Monto mínimo recibido por GET para alertas de asignación.
-     * @param string|null $selectedPeriod Periodo 'YYYY-MM' seleccionado para el reporte mensual.
-     * @return array<string, mixed> Datos consolidados para renderizar la vista de presupuesto e historial.
+     * @param string|null $minQuery       Monto mínimo recibido por GET para avisos de restricción.
+     * @param string|null $selectedPeriod Periodo seleccionado en formato YYYY-MM (por defecto el más reciente).
+     * @return array<string, mixed> Estructura completa de datos para renderizar las vistas.
      */
     public function buildViewData(
         int $userId,
@@ -201,11 +205,11 @@ class BudgetHistoryService
     /**
      * Prepara movimientos filtrados y presupuesto vigente para exportación.
      *
-     * Normaliza los filtros opcionales 'desde', 'hasta' y 'tipo' antes de consultar el modelo.
+     * Sanitiza los filtros recibidos ('desde', 'hasta', 'tipo') y consulta el modelo.
      *
      * @param int                  $userId     Identificador del usuario autenticado.
-     * @param array<string, mixed> $rawFilters Filtros crudos recibidos desde la petición.
-     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float} Datos listos para exportar.
+     * @param array<string, mixed> $rawFilters Filtros sin sanitizar provenientes de la petición.
+     * @return array{movimientos: array<int, array<string, mixed>>, presupuestoActual: ?float, filtros: array{desde: string, hasta: string, tipo: string}} Movimientos filtrados, presupuesto vigente y filtros normalizados.
      */
     public function getExportData(int $userId, array $rawFilters = []): array
     {
@@ -218,14 +222,15 @@ class BudgetHistoryService
         return [
             'movimientos'       => $this->model->getMovementsForExport($userId, $filters),
             'presupuestoActual' => $this->model->getCurrentBudget($userId),
+            'filtros'           => $filters,
         ];
     }
 
     /**
      * Genera el contenido CSV (UTF-8 con BOM y separador ;) de movimientos filtrados.
      *
-     * @param array<int, array<string, mixed>> $movements Listado de movimientos a serializar en CSV.
-     * @return string Contenido CSV codificado en UTF-8 con BOM.
+     * @param array<int, array<string, mixed>> $movements Listado de movimientos a serializar.
+     * @return string Contenido completo del archivo CSV listo para descarga.
      * @throws \RuntimeException Si no se puede inicializar el flujo temporal php://temp en memoria.
      */
     public function generateMovementsCsv(array $movements): string

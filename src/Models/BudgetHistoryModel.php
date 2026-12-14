@@ -5,47 +5,26 @@ declare(strict_types=1);
 namespace App\Models;
 
 use DateTimeImmutable;
-use PDO;
-use PDOException;
-use PDOStatement;
 use Throwable;
 
 /**
- * Modelo POO (PDO) para presupuesto mensual, historial de cambios y uso por categoría.
+ * Modelo POO (PDO) para la gestión de presupuesto mensual, historial de cambios y reportes financieros.
+ *
+ * Opera sobre las tablas `historial_presupuesto`, `usuarios`, `categorias`, `rubros` y `movimientos`,
+ * e invoca el procedimiento almacenado `sp_actualizar_presupuesto`.
  */
-class BudgetHistoryModel
+class BudgetHistoryModel extends BaseModel
 {
-    /**
-     * Conexión PDO inyectada o resuelta bajo demanda.
-     *
-     * @var PDO|null
-     */
-    private ?PDO $connection;
-
-    /**
-     * Inicializa el modelo con una conexión PDO opcional.
-     *
-     * No realiza consultas SQL ni invoca procedimientos almacenados.
-     *
-     * @param PDO|null $connection Conexión PDO existente o null para resolverla bajo demanda.
-     */
-    public function __construct(?PDO $connection = null)
-    {
-        $this->connection = $connection;
-    }
-
     /**
      * Obtiene el historial de cambios de presupuesto del usuario, del más reciente al más antiguo.
      *
-     * Consulta la tabla `historial_presupuesto`.
+     * Consulta la tabla `historial_presupuesto`. Captura errores internamente y devuelve `[]` si falla.
      *
-     * @param int $userId Identificador del usuario autenticado.
+     * @param int $userId Identificador del usuario propietario.
      * @return array<int, array<string, mixed>> Lista de registros históricos de cambios de presupuesto.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getHistory(int $userId): array
     {
-        $pdo = $this->resolveConnection();
         $sql = '
             SELECT
                 id_historial,
@@ -59,77 +38,47 @@ class BudgetHistoryModel
         ';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            return is_array($rows) ? $rows : [];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->query($sql, [$userId]);
+        } catch (Throwable $e) {
             return [];
         }
     }
 
     /**
-     * Obtiene el presupuesto mensual vigente del usuario (null si aún no tiene uno definido).
+     * Obtiene el presupuesto mensual vigente del usuario.
      *
      * Consulta la tabla `usuarios`.
      *
-     * @param int $userId Identificador del usuario autenticado.
-     * @return float|null Monto del presupuesto mensual o null si no está definido o falla la consulta.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
+     * @param int $userId Identificador del usuario.
+     * @return float|null Monto del presupuesto mensual vigente o null si no está definido o ocurre un error.
      */
     public function getCurrentBudget(int $userId): ?float
     {
-        $pdo = $this->resolveConnection();
         $sql = 'SELECT presupuesto_mensual FROM usuarios WHERE id_usuario = ?';
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
+            $value = $this->queryScalar($sql, [$userId]);
 
-            if (!$row || $row['presupuesto_mensual'] === null) {
-                return null;
-            }
-
-            return (float) $row['presupuesto_mensual'];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $value !== null ? (float) $value : null;
+        } catch (Throwable $e) {
             return null;
         }
     }
 
     /**
-     * Actualiza el presupuesto mensual del usuario.
+     * Actualiza el presupuesto mensual del usuario invocando el procedimiento almacenado `sp_actualizar_presupuesto`.
      *
-     * Invoca el procedimiento almacenado `sp_actualizar_presupuesto`.
+     * El procedimiento actualiza la tabla `usuarios` y registra el cambio en `historial_presupuesto`.
      *
-     * @param int $userId Identificador del usuario autenticado.
+     * @param int $userId Identificador del usuario.
      * @param float $newBudget Nuevo monto de presupuesto mensual.
-     * @return bool True si el procedimiento se ejecutó correctamente, false en caso de error.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
+     * @return bool True si la actualización se ejecutó correctamente; false en caso de error.
      */
     public function updateMonthlyBudget(int $userId, float $newBudget): bool
     {
-        $pdo  = $this->resolveConnection();
-        $stmt = null;
-
         try {
-            $stmt = $pdo->prepare('CALL sp_actualizar_presupuesto(?, ?)');
-            $ok   = $stmt->execute([$userId, $newBudget]);
-            $this->clearPendingResults($stmt);
-
-            return $ok;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-
-            if ($stmt instanceof PDOStatement) {
-                $this->clearPendingResults($stmt);
-            }
-
+            return $this->callProcedureExecute('sp_actualizar_presupuesto', [$userId, $newBudget]);
+        } catch (Throwable $e) {
             return false;
         }
     }
@@ -139,14 +88,12 @@ class BudgetHistoryModel
      *
      * Consulta las tablas `categorias`, `rubros` y `movimientos`.
      *
-     * @param int $userId Identificador del usuario autenticado.
-     * @param DateTimeImmutable|null $today Fecha de referencia opcional para determinar el mes actual.
-     * @return array<int, array{id_categoria: int, categoria: string, asignado: float, gastado: float}> Resumen de asignación y gasto por categoría.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
+     * @param int $userId Identificador del usuario.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional (por defecto el día actual).
+     * @return array<int, array{id_categoria: int, categoria: string, asignado: float, gastado: float}> Resumen por categoría con monto asignado y gastado.
      */
     public function getBudgetUsage(int $userId, ?DateTimeImmutable $today = null): array
     {
-        $pdo   = $this->resolveConnection();
         $now   = $today ?? new DateTimeImmutable('today');
         $start = $now->modify('first day of this month')->format('Y-m-d');
         $end   = $now->modify('first day of next month')->format('Y-m-d');
@@ -173,40 +120,30 @@ class BudgetHistoryModel
         ";
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$start, $end, $userId, $end, $start]);
+            $rows = $this->query($sql, [$start, $end, $userId, $end, $start]);
 
-            $usage = [];
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-                $usage[] = [
-                    'id_categoria' => (int) $row['id_categoria'],
-                    'categoria'    => (string) $row['categoria'],
-                    'asignado'     => (float) $row['asignado'],
-                    'gastado'      => (float) $row['gastado'],
-                ];
-            }
-            $stmt->closeCursor();
-
-            return $usage;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return array_map(static fn(array $row): array => [
+                'id_categoria' => (int) $row['id_categoria'],
+                'categoria'    => (string) $row['categoria'],
+                'asignado'     => (float) $row['asignado'],
+                'gastado'      => (float) $row['gastado'],
+            ], $rows);
+        } catch (Throwable $e) {
             return [];
         }
     }
 
     /**
-     * Calcula el cupo máximo mensual asignado a los rubros del usuario en algún mes desde el mes actual.
+     * Calcula el cupo máximo asignado a los rubros del usuario en algún mes desde el mes actual en adelante.
      *
      * Consulta las tablas `rubros` y `categorias`.
      *
-     * @param int $userId Identificador del usuario autenticado.
-     * @param DateTimeImmutable|null $today Fecha de referencia opcional para calcular el mes actual.
-     * @return float Monto máximo asignado en un mes vigente o futuro.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
+     * @param int $userId Identificador del usuario.
+     * @param DateTimeImmutable|null $today Fecha de referencia opcional (por defecto el día actual).
+     * @return float Monto máximo mensual comprometido entre rubros vigentes/futuros, o `0.0` si falla la consulta.
      */
     public function getMaxMonthlyAllocated(int $userId, ?DateTimeImmutable $today = null): float
     {
-        $pdo = $this->resolveConnection();
         $sql = '
             SELECT r.monto_proyectado, r.fecha_inicio, r.fecha_fin
             FROM rubros r
@@ -217,10 +154,9 @@ class BudgetHistoryModel
         $rubros = [];
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId]);
+            $rows = $this->query($sql, [$userId]);
 
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            foreach ($rows as $row) {
                 $ini = $this->monthIndex((string) $row['fecha_inicio']);
                 $fin = $this->monthIndex((string) $row['fecha_fin']);
                 if ($ini === null || $fin === null) {
@@ -233,9 +169,7 @@ class BudgetHistoryModel
                     'monto' => (float) $row['monto_proyectado'],
                 ];
             }
-            $stmt->closeCursor();
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+        } catch (Throwable $e) {
             return 0.0;
         }
 
@@ -264,17 +198,16 @@ class BudgetHistoryModel
     }
 
     /**
-     * Obtiene los meses (YYYY-MM) con movimientos registrados o rubros activos del usuario.
+     * Obtiene los periodos (`YYYY-MM`) con movimientos registrados o rubros activos del usuario.
      *
-     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     * Consulta las tablas `movimientos`, `rubros` y `categorias`. Si no existen periodos o falla la consulta,
+     * devuelve al menos el periodo del mes actual.
      *
-     * @param int $userId Identificador del usuario autenticado.
-     * @return array<int, string> Lista de periodos en formato `YYYY-MM` ordenados descendentemente.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
+     * @param int $userId Identificador del usuario.
+     * @return array<int, string> Lista ordenada descendentemente de periodos en formato `YYYY-MM`.
      */
     public function getMonthsWithMovements(int $userId): array
     {
-        $pdo    = $this->resolveConnection();
         $months = [];
 
         $sql = "
@@ -303,17 +236,15 @@ class BudgetHistoryModel
         ";
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId, $userId]);
+            $rows = $this->query($sql, [$userId, $userId]);
 
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            foreach ($rows as $row) {
                 if (!empty($row['periodo'])) {
                     $months[] = (string) $row['periodo'];
                 }
             }
-            $stmt->closeCursor();
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+        } catch (Throwable $e) {
+            // Se usa el mes actual como respaldo si falla la consulta.
         }
 
         if ($months === []) {
@@ -324,18 +255,16 @@ class BudgetHistoryModel
     }
 
     /**
-     * Obtiene el reporte financiero mensual (ingresos, gastos, balance y transacciones).
+     * Obtiene el reporte financiero mensual (ingresos, gastos, balance y detalle de transacciones).
      *
      * Consulta las tablas `movimientos`, `rubros` y `categorias`.
      *
-     * @param int $userId Identificador del usuario autenticado.
+     * @param int $userId Identificador del usuario.
      * @param string $period Periodo mensual en formato `YYYY-MM`.
-     * @return array{transacciones: array<int, array<string, mixed>>, totalIngresos: float, totalGastos: float, balance: float} Totales y detalle de transacciones del mes.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
+     * @return array{transacciones: array<int, array<string, mixed>>, totalIngresos: float, totalGastos: float, balance: float} Estructura con transacciones y totales del periodo.
      */
     public function getMonthlyFinancialReport(int $userId, string $period): array
     {
-        $pdo = $this->resolveConnection();
         $sql = "
             SELECT m.*
             FROM movimientos m
@@ -350,10 +279,9 @@ class BudgetHistoryModel
         $totalGastos   = 0.0;
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute([$userId, $period]);
+            $rows = $this->query($sql, [$userId, $period]);
 
-            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            foreach ($rows as $row) {
                 $row['monto']   = (float) $row['monto'];
                 $transactions[] = $row;
 
@@ -363,9 +291,8 @@ class BudgetHistoryModel
                     $totalGastos += $row['monto'];
                 }
             }
-            $stmt->closeCursor();
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+        } catch (Throwable $e) {
+            // El error queda registrado en BaseModel::logError().
         }
 
         return [
@@ -381,14 +308,12 @@ class BudgetHistoryModel
      *
      * Consulta las tablas `movimientos`, `rubros` y `categorias`.
      *
-     * @param int $userId Identificador del usuario autenticado.
-     * @param array{desde?: string, hasta?: string, tipo?: string} $filters Criterios opcionales de rango de fechas y tipo de movimiento.
+     * @param int $userId Identificador del usuario.
+     * @param array{desde?: string, hasta?: string, tipo?: string} $filters Filtros opcionales por fecha inicial (`desde`), fecha final (`hasta`) y tipo (`ingreso`|`gasto`).
      * @return array<int, array<string, mixed>> Lista de movimientos con nombre de rubro y categoría.
-     * @throws \RuntimeException Si falla la conexión con la base de datos.
      */
     public function getMovementsForExport(int $userId, array $filters = []): array
     {
-        $pdo        = $this->resolveConnection();
         $conditions = ['c.id_usuario = ?'];
         $params     = [$userId];
 
@@ -426,25 +351,17 @@ class BudgetHistoryModel
         ";
 
         try {
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute($params);
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $stmt->closeCursor();
-
-            return is_array($rows) ? $rows : [];
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
+            return $this->query($sql, $params);
+        } catch (Throwable $e) {
             return [];
         }
     }
 
     /**
-     * Convierte una fecha `YYYY-MM...` en un índice entero de mes absoluto para comparaciones.
+     * Convierte una fecha `YYYY-MM...` en un índice entero absoluto de mes para comparar rangos.
      *
-     * No realiza consultas a la base de datos.
-     *
-     * @param string $date Fecha con prefijo `YYYY-MM`.
-     * @return int|null Índice numérico del mes o null si el formato no coincide.
+     * @param string $date Cadena de fecha que inicia con `YYYY-MM`.
+     * @return int|null Índice de mes calculado o null si el formato no coincide.
      */
     private function monthIndex(string $date): ?int
     {
@@ -453,93 +370,5 @@ class BudgetHistoryModel
         }
 
         return ((int) $m[1] * 12) + ((int) $m[2] - 1);
-    }
-
-    /**
-     * Consume conjuntos de resultados adicionales tras ejecutar un procedimiento almacenado y cierra el cursor.
-     *
-     * No ejecuta consultas SQL nuevas; únicamente libera los cursores de $stmt.
-     *
-     * @param PDOStatement $stmt Sentencia PDO ejecutada.
-     * @return void
-     */
-    private function clearPendingResults(PDOStatement $stmt): void
-    {
-        try {
-            while ($stmt->nextRowset()) {
-                // Consume cualquier conjunto de resultados adicional dejado por CALL.
-            }
-            $stmt->closeCursor();
-        } catch (Throwable $e) {
-            error_log('BudgetHistory (liberar resultados PDO): ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Devuelve la conexión PDO inyectada o crea una nueva usando la configuración del entorno.
-     *
-     * No ejecuta consultas SQL sobre tablas ni procedimientos almacenados.
-     *
-     * @return PDO Instancia activa de conexión PDO.
-     * @throws \RuntimeException Si falla la conexión con MySQL mediante PDO.
-     */
-    private function resolveConnection(): PDO
-    {
-        if ($this->connection instanceof PDO) {
-            return $this->connection;
-        }
-
-        $envFile = dirname(__DIR__, 2) . '/config/env.php';
-        if (!function_exists('app_env') && is_file($envFile)) {
-            require_once $envFile;
-        }
-
-        $host     = (string) self::readEnv('DB_HOST', '127.0.0.1');
-        $port     = (int) self::readEnv('DB_PORT', 3306);
-        $user     = (string) self::readEnv('DB_USER', 'root');
-        $password = (string) self::readEnv('DB_PASS', '');
-        $database = (string) self::readEnv('DB_NAME', 'finanzas_personales');
-
-        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
-
-        try {
-            $this->connection = new PDO($dsn, $user, $password, [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false,
-            ]);
-
-            return $this->connection;
-        } catch (PDOException $e) {
-            error_log($e->getMessage());
-            throw new \RuntimeException('Error al conectar con la base de datos mediante PDO.', (int) $e->getCode(), $e);
-        }
-    }
-
-    /**
-     * Lee una variable de configuración desde `app_env()` o variables de entorno del sistema.
-     *
-     * No realiza consultas a la base de datos.
-     *
-     * @param string $key Nombre de la variable de entorno.
-     * @param mixed $default Valor por defecto si la variable no está definida o está vacía.
-     * @return mixed Valor resuelto de la variable o $default.
-     */
-    private static function readEnv(string $key, mixed $default = null): mixed
-    {
-        if (function_exists('app_env')) {
-            return app_env($key, $default);
-        }
-
-        $value = getenv($key);
-        if ($value === false) {
-            $value = $_ENV[$key] ?? $_SERVER[$key] ?? false;
-        }
-
-        if ($value === false || $value === null || $value === '') {
-            return $default;
-        }
-
-        return $value;
     }
 }

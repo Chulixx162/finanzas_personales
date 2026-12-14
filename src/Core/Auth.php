@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Services\AuthService;
+use Throwable;
+
 /**
- * Gestión de autenticación de usuarios y protección de rutas privadas.
+ * Gestión estática de autenticación de usuarios, sesión activa y protección de rutas privadas.
+ *
+ * Coordina el ciclo de vida de la sesión autenticada mediante {@see Session} y la
+ * restauración automática desde cookies persistentes "Recordarme" a través de {@see AuthService}.
  */
 class Auth
 {
     /**
-     * Inicia la sesión autenticada del usuario y regenera el ID de sesión.
+     * Inicia la sesión autenticada del usuario, regenera el identificador y limpia banderas de expiración.
      *
      * @param int $userId Identificador único del usuario autenticado.
-     * @param string $name Nombre visible del usuario.
+     * @param string $name Nombre completo o visible del usuario.
      * @param string $email Correo electrónico del usuario.
      * @return void
      */
@@ -30,7 +36,7 @@ class Auth
     }
 
     /**
-     * Cierra la sesión del usuario actual.
+     * Cierra y destruye por completo la sesión del usuario actual.
      *
      * @return void
      */
@@ -40,9 +46,9 @@ class Auth
     }
 
     /**
-     * Verifica si existe un usuario autenticado con ID válido en sesión.
+     * Verifica si existe un usuario autenticado con un identificador entero positivo válido en sesión.
      *
-     * @return bool True si hay una sesión de usuario válida activa, false en caso contrario.
+     * @return bool True si existe una sesión autenticada válida; false en caso contrario.
      */
     public static function check(): bool
     {
@@ -58,9 +64,9 @@ class Auth
     }
 
     /**
-     * Devuelve el ID del usuario autenticado o null si no hay sesión.
+     * Devuelve el ID del usuario autenticado en sesión o null si no hay sesión válida.
      *
-     * @return int|null ID del usuario autenticado o null si no existe sesión válida.
+     * @return int|null Identificador del usuario autenticado o null.
      */
     public static function id(): ?int
     {
@@ -72,9 +78,9 @@ class Auth
     }
 
     /**
-     * Devuelve los datos básicos del usuario autenticado en sesión.
+     * Devuelve los datos básicos del usuario autenticado almacenados en sesión.
      *
-     * @return array{id: int, nombre: string, email: string}|null Datos del usuario o null si no hay sesión.
+     * @return array{id: int, nombre: string, email: string}|null Arreglo con los datos básicos del usuario o null si no está autenticado.
      */
     public static function user(): ?array
     {
@@ -92,9 +98,9 @@ class Auth
     }
 
     /**
-     * Lee y limpia la bandera de expiración por inactividad.
+     * Lee y elimina de la sesión la bandera de expiración por inactividad.
      *
-     * @return bool True si la sesión anterior expiró por inactividad, false en caso contrario.
+     * @return bool True si la sesión había sido marcada como expirada; false en caso contrario.
      */
     public static function consumeExpiredFlag(): bool
     {
@@ -105,16 +111,61 @@ class Auth
     }
 
     /**
-     * Exige un usuario autenticado; si no existe, ejecuta el callback o redirige al login.
+     * Intenta restaurar la sesión usando la cookie persistente "Recordarme" si no hay sesión activa ni expirada.
      *
-     * @param callable|null $onUnauthenticated Callback opcional invocado cuando no hay sesión; recibe bool `$expired`.
+     * Captura internamente cualquier excepción lanzada por {@see AuthService} al validar la cookie.
+     *
+     * @param AuthService|null $authService Instancia opcional de servicio de autenticación (útil para inyección o pruebas).
+     * @return bool True si se restauró e inició la sesión correctamente; false en caso contrario.
+     */
+    public static function restoreRememberedSession(?AuthService $authService = null): bool
+    {
+        if (
+            self::check() ||
+            (bool) Session::get('sesion_expirada', false) ||
+            empty($_COOKIE[AuthService::REMEMBER_COOKIE])
+        ) {
+            return false;
+        }
+
+        try {
+            $service = $authService ?? new AuthService();
+            $user    = $service->authenticateRememberCookie();
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        if (!$user || empty($user['id_usuario'])) {
+            return false;
+        }
+
+        self::login(
+            (int) $user['id_usuario'],
+            (string) ($user['nombre'] ?? ''),
+            (string) ($user['correo'] ?? '')
+        );
+
+        return true;
+    }
+
+    /**
+     * Exige un usuario autenticado para acceder a una ruta privada.
+     *
+     * Inicia la sesión con cabeceras privadas, intenta restaurar sesión por cookie si aplica y,
+     * si continúa sin autenticación, invoca el callback o redirige al login/inicio.
+     *
+     * @param callable|null $onUnauthenticated Callback opcional invocado con `bool $expired` cuando no hay sesión válida.
      * @return int Identificador del usuario autenticado.
-     * @throws \RuntimeException Si el usuario no está autenticado y se proporcionó `$onUnauthenticated`.
+     * @throws \RuntimeException Si el usuario no está autenticado y `$onUnauthenticated` retorna sin finalizar la ejecución.
      */
     public static function requireAuth(?callable $onUnauthenticated = null): int
     {
         Session::start();
         Session::sendPrivateHeaders();
+
+        if (!self::check()) {
+            self::restoreRememberedSession();
+        }
 
         if (!self::check()) {
             $expired = self::consumeExpiredFlag();
