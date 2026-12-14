@@ -203,7 +203,7 @@ El código se monta desde la carpeta del proyecto (guardas y recargas) y la base
 **Producción**
 
 ```bash
-cp .env.example .env.production   # rellena APP_URL, DB_USER, DB_PASS, DB_ROOT_PASSWORD, MAIL_*
+cp .env.example .env.production   # rellena APP_URL, APP_KEY, DB_USER, DB_PASS, DB_ROOT_PASSWORD, MAIL_*
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 ```
 

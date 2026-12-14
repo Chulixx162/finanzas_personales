@@ -4,7 +4,7 @@
 -- Generado a partir de database/schema.sql (secciones 1, 7, 8 y 9).
 --
 -- No borra ni crea la base: importa dentro de la base ya creada por Docker:
---   mysql -uroot -p NOMBRE_DE_LA_BASE < database/structure.sql
+--   mysql -uroot -p NOMBRE_DE_LA_BASE < database/schema.sql
 -- ============================================================
 
 -- ============================================================
@@ -950,22 +950,4 @@ BEGIN
     END IF;
 END$$
 
-
--- 2. Índice: se crea solo si la tabla ya existía sin él
-SET @existe_indice = (
-    SELECT COUNT(*)
-    FROM information_schema.statistics
-    WHERE table_schema = DATABASE()
-      AND table_name = 'historial_presupuesto'
-      AND index_name = 'idx_historial_usuario_fecha'
-);
-
-SET @sql_indice = IF(
-    @existe_indice = 0,
-    'CREATE INDEX idx_historial_usuario_fecha ON historial_presupuesto (id_usuario, fecha_cambio)',
-    'SELECT ''El índice ya existe'' AS aviso'
-);
-
-PREPARE stmt FROM @sql_indice;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+DELIMITER ;

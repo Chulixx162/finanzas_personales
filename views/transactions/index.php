@@ -62,7 +62,7 @@ $saldo = $totalIngresos - $totalGastos;
                     <strong>
                         <?= $excedido
                             ? 'Superaste el 100 % de tu presupuesto mensual'
-                            : 'Ya usaste más del ' . (int) UMBRAL_ALERTA_PRESUPUESTO . ' % de tu presupuesto mensual' ?>
+                            : 'Ya usaste más del ' . (int) \App\Models\TransactionModel::UMBRAL_ALERTA_PRESUPUESTO . ' % de tu presupuesto mensual' ?>
                     </strong>
                     <span>
                         Llevas gastados <?= $moneda($alertaPresupuesto['gastado']) ?> de
