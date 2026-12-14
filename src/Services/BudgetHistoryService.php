@@ -246,12 +246,12 @@ class BudgetHistoryService
         foreach ($movements as $m) {
             fputcsv($handle, [
                 $m['id_movimiento'] ?? '',
-                ucfirst((string) ($m['tipo'] ?? '')),
+                CategoryReportService::sanitizeCsvCell(ucfirst((string) ($m['tipo'] ?? ''))),
                 number_format((float) ($m['monto'] ?? 0), 2, ',', '.'),
                 !empty($m['fecha']) ? date('d/m/Y H:i', strtotime((string) $m['fecha'])) : '',
-                $m['rubro_nombre'] ?? '',
-                $m['categoria_nombre'] ?? '',
-                $m['descripcion'] ?? '',
+                CategoryReportService::sanitizeCsvCell($m['rubro_nombre'] ?? ''),
+                CategoryReportService::sanitizeCsvCell($m['categoria_nombre'] ?? ''),
+                CategoryReportService::sanitizeCsvCell($m['descripcion'] ?? ''),
             ], ';');
         }
 

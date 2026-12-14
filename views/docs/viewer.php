@@ -18,6 +18,7 @@ $descargaAuto = in_array($descargaAuto ?? '', ['word', 'pdf'], true) ? $descarga
 
 // Si alguien abre este archivo directo (sin pasar por el controlador), vuelve al perfil.
 if (!isset($tituloDoc, $claveDoc, $contenidoMd)) {
+    require_once __DIR__ . '/../../config/app.php';
     redirigir('views/users/profile.php');
     exit;
 }

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Core\App;
 use App\Core\Auth;
+use App\Core\RateLimiter;
 use App\Core\Session;
 use App\Entities\Usuario;
 use App\Models\UserModel;
@@ -35,6 +36,20 @@ class AuthService
     public const REMEMBER_DAYS   = 30;
 
     /**
+     * Máximo de intentos fallidos de inicio de sesión permitidos por ventana temporal.
+     *
+     * @var int
+     */
+    public const MAX_LOGIN_ATTEMPTS = 5;
+
+    /**
+     * Duración de la ventana de bloqueo por intentos fallidos en segundos (15 minutos).
+     *
+     * @var int
+     */
+    public const LOGIN_WINDOW_SECONDS = 900;
+
+    /**
      * Modelo de persistencia y consulta de usuarios.
      *
      * @var UserModel
@@ -56,20 +71,30 @@ class AuthService
     private $mailer;
 
     /**
+     * Limitador de tasa para mitigar intentos de fuerza bruta en el inicio de sesión.
+     *
+     * @var RateLimiter
+     */
+    private RateLimiter $rateLimiter;
+
+    /**
      * Inicializa el servicio de autenticación con sus dependencias opcionales.
      *
      * @param UserModel|null   $users       Modelo de usuarios (por defecto instancia nueva).
      * @param callable|null    $mailer      Callback personalizado para envío de correo de bienvenida.
      * @param MailService|null $mailService Servicio SMTP de correo (se instancia bajo demanda si es null).
+     * @param RateLimiter|null $rateLimiter Limitador de tasa opcional (útil para inyección en pruebas).
      */
     public function __construct(
         ?UserModel $users = null,
         ?callable $mailer = null,
-        ?MailService $mailService = null
+        ?MailService $mailService = null,
+        ?RateLimiter $rateLimiter = null
     ) {
         $this->users       = $users ?? new UserModel();
         $this->mailer      = $mailer;
         $this->mailService = $mailService;
+        $this->rateLimiter = $rateLimiter ?? new RateLimiter();
     }
 
     /**
@@ -85,7 +110,7 @@ class AuthService
      * @return array{ok: bool, redirect: string, user: ?Usuario} Resultado de la autenticación, ruta de redirección y entidad Usuario.
      * @throws \Random\RandomException Si falla la generación criptográfica de la clave HMAC al crear la cookie.
      */
-    public function login(string $emailInput, string $password, bool $remember = false): array
+    public function login(string $emailInput, string $password, bool $remember = false, ?string $clientIp = null): array
     {
         $email = strtolower(trim($emailInput));
 
@@ -97,11 +122,22 @@ class AuthService
             return ['ok' => false, 'redirect' => 'views/auth/login.php?error=email_invalido', 'user' => null];
         }
 
+        $ip           = $clientIp ?? (string) ($_SERVER['REMOTE_ADDR'] ?? 'cli');
+        $throttleKey  = 'login|' . $email . '|' . $ip;
+
+        if ($this->rateLimiter->tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS, self::LOGIN_WINDOW_SECONDS)) {
+            return ['ok' => false, 'redirect' => 'views/auth/login.php?error=demasiados_intentos', 'user' => null];
+        }
+
         $row = $this->users->findByEmail($email);
 
         if (!$row || !password_verify($password, (string) ($row['contrasena'] ?? ''))) {
+            $this->rateLimiter->hit($throttleKey, self::LOGIN_WINDOW_SECONDS);
+
             return ['ok' => false, 'redirect' => 'views/auth/login.php?error=credenciales', 'user' => null];
         }
+
+        $this->rateLimiter->clear($throttleKey);
 
         $user   = Usuario::fromArray($row);
         $userId = (int) $user->getIdUsuario();
@@ -154,15 +190,16 @@ class AuthService
         $name  = trim($nameInput);
         $email = strtolower(trim($emailInput));
 
-        if ($name === '' || strlen($name) < 2) {
+        $nameLength = mb_strlen($name, 'UTF-8');
+        if ($name === '' || $nameLength < 2 || $nameLength > 50) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=nombre_invalido'];
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (mb_strlen($email, 'UTF-8') > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=email_invalido'];
         }
 
-        if (strlen($password) < 8 || $password !== $confirm) {
+        if (strlen($password) < 8 || strlen($password) > 72 || $password !== $confirm) {
             return ['ok' => false, 'redirect' => 'views/auth/register.php?error=password_invalida'];
         }
 
