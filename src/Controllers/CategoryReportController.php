@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Controller;
 use App\Services\CategoryReportService;
 
 /**
@@ -12,7 +13,7 @@ use App\Services\CategoryReportService;
  *
  * Atiende el adaptador `controllers/categoryReportController.php` y la vista `views/reports/category_report.php`.
  */
-class CategoryReportController
+class CategoryReportController extends Controller
 {
     /**
      * Servicio de agregación y exportación de reportes por categoría.

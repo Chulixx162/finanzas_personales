@@ -40,7 +40,7 @@ $cop = static function ($valor): string {
 // Valores recibidos del controlador.
 $ingresos = (float) ($ingresos ?? 0);
 $gastos = (float) ($gastos ?? 0);
-// Cálculo del balance / saldo (Ingresos menos Gastos) con datos reales
+// Fórmula de negocio vigente del proyecto: saldo disponible = presupuesto mensual + ingresos - gastos.
 $saldo = (float) ($saldo ?? 0);
 
 $movimientosRecibidos = $movimientos ?? [];

@@ -8,11 +8,12 @@ $error  = $_GET['error'] ?? '';
 $status = $_GET['status'] ?? '';
 
 $error_messages = [
-    'email_invalido' => ['field' => 'email', 'msg' => 'Formato de correo no válido.'],
-    'credenciales'   => ['field' => '', 'msg' => 'El correo o la contraseña no son correctos.'],
-    'campos_vacios'  => ['field' => '', 'msg' => 'Por favor, completa todos los campos.'],
-    'expirada'       => ['field' => '', 'msg' => 'Tu sesión se cerró por 30 minutos de inactividad. Inicia sesión de nuevo.'],
-    'csrf_invalido'  => ['field' => '', 'msg' => 'La sesión del formulario expiró. Recarga la página e inténtalo de nuevo.']
+    'email_invalido'      => ['field' => 'email', 'msg' => 'Formato de correo no válido.'],
+    'credenciales'        => ['field' => '', 'msg' => 'El correo o la contraseña no son correctos.'],
+    'campos_vacios'       => ['field' => '', 'msg' => 'Por favor, completa todos los campos.'],
+    'expirada'            => ['field' => '', 'msg' => 'Tu sesión se cerró por 30 minutos de inactividad. Inicia sesión de nuevo.'],
+    'csrf_invalido'       => ['field' => '', 'msg' => 'La sesión del formulario expiró. Recarga la página e inténtalo de nuevo.'],
+    'demasiados_intentos' => ['field' => '', 'msg' => 'Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.'],
 ];
 
 $server_error_field = $error_messages[$error]['field'] ?? '';

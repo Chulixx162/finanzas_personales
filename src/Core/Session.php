@@ -219,22 +219,31 @@ class Session
     }
 
     /**
-     * Determina si la petición actual se realiza sobre HTTPS (incluyendo proxy inverso).
+     * Determina si la petición actual se realiza sobre HTTPS (respetando APP_TRUST_PROXY para proxies inversos).
      *
      * @return bool True si la conexión es segura mediante HTTPS.
      */
     private static function isHttps(): bool
     {
+        if (function_exists('app_es_https')) {
+            return app_es_https();
+        }
+
         if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
             return true;
         }
 
-        if (($_SERVER['SERVER_PORT'] ?? '') === '443') {
+        if ((string) ($_SERVER['SERVER_PORT'] ?? '') === '443') {
             return true;
         }
 
-        $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $trustProxy = in_array(
+            strtolower((string) (App::env('APP_TRUST_PROXY', 'false') ?? 'false')),
+            ['1', 'true', 'on', 'yes'],
+            true
+        );
 
-        return $forwardedProto === 'https';
+        return $trustProxy
+            && strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     }
 }

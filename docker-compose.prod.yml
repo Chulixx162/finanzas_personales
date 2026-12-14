@@ -8,8 +8,8 @@
 #   (Nginx, Caddy, Traefik...) que reenvíe a ese puerto y envíe
 #   X-Forwarded-Proto / X-Forwarded-For.
 # - La base de datos NO se publica fuera de la red de Docker.
-# - La base no se llena sola (el schema.sql trae usuarios de prueba): importa
-#   solo la estructura la primera vez (ver README, sección Docker).
+# - La base no se llena sola: importa la estructura la primera vez
+#   con database/schema.sql (ver README, sección Docker).
 # ============================================================
 name: finanzas-personales-prod
 
@@ -24,6 +24,7 @@ services:
       - "127.0.0.1:${APP_PORT:-8080}:80"
     environment:
       APP_NAME: "${APP_NAME:-Finanzas Personales}"
+      APP_KEY: "${APP_KEY:?Define APP_KEY en .env.production (64 caracteres hexadecimales)}"
       APP_ENV: production
       APP_DEBUG: "false"
       APP_URL: "${APP_URL:?Define APP_URL en .env.production (ej. https://finanzas.nexohuila.com)}"

@@ -324,7 +324,7 @@ if ($logueado) {
                             </svg>
                         </span>
                         <h3>Ingresos y gastos</h3>
-                        <p>Anota cada movimiento con fecha, monto, descripción y categoría. Edítalo o elimínalo si te equivocas.</p>
+                        <p>Anota cada movimiento con fecha, monto, descripción y categoría. Edítalo si te equivocas.</p>
                     </li>
                     <li class="feature">
                         <span class="feature-icon" aria-hidden="true">

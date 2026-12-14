@@ -204,6 +204,7 @@ class CategoryReportService
 
             $totalIngresos = (float) $directo['ingresos'];
             $totalGastos   = (float) $directo['gastos'];
+            // Fórmula de negocio vigente del proyecto: saldo proyectado = presupuesto mensual + ingresos - gastos.
             $saldo         = $presupuesto + $totalIngresos - $totalGastos;
             $totalMovs     = (int) $directo['movimientos'];
 
@@ -323,12 +324,12 @@ class CategoryReportService
         foreach ($movements as $m) {
             fputcsv($handle, [
                 $m['id_movimiento'] ?? '',
-                ucfirst((string) ($m['tipo'] ?? '')),
+                self::sanitizeCsvCell(ucfirst((string) ($m['tipo'] ?? ''))),
                 number_format((float) ($m['monto'] ?? 0), 2, ',', '.'),
                 !empty($m['fecha']) ? date('d/m/Y H:i', strtotime((string) $m['fecha'])) : '',
-                $m['rubro_nombre'] ?? '',
-                $m['categoria_nombre'] ?? '',
-                $m['descripcion'] ?? '',
+                self::sanitizeCsvCell($m['rubro_nombre'] ?? ''),
+                self::sanitizeCsvCell($m['categoria_nombre'] ?? ''),
+                self::sanitizeCsvCell($m['descripcion'] ?? ''),
             ], ';');
         }
 
@@ -358,7 +359,7 @@ class CategoryReportService
 
         foreach ($reportRows as $row) {
             fputcsv($handle, [
-                $row['categoria'] ?? '',
+                self::sanitizeCsvCell($row['categoria'] ?? ''),
                 (int) ($row['total_movimientos'] ?? 0),
                 number_format((float) ($row['total_ingresos'] ?? 0), 2, ',', '.'),
                 number_format((float) ($row['total_gastos'] ?? 0), 2, ',', '.'),
@@ -372,5 +373,23 @@ class CategoryReportService
         fclose($handle);
 
         return $csv;
+    }
+
+    /**
+     * Neutraliza celdas de texto que comiencen por caracteres de fórmula (=, +, -, @, TAB, CR)
+     * para prevenir CSV/Formula Injection al abrir exportaciones en hojas de cálculo.
+     *
+     * @param mixed $value Valor crudo de la celda.
+     * @return string Cadena segura para escribir en CSV.
+     */
+    public static function sanitizeCsvCell(mixed $value): string
+    {
+        $text = (string) ($value ?? '');
+
+        if ($text !== '' && preg_match('/^[\t\r]*[=+\-@]|^[\t\r]/', $text) === 1) {
+            return "'" . $text;
+        }
+
+        return $text;
     }
 }

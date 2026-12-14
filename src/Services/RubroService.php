@@ -143,6 +143,7 @@ class RubroService
         if (
             $categoryId !== false && (int) $categoryId > 0
             && $name !== ''
+            && mb_strlen($name, 'UTF-8') <= 50
             && $amount >= 0
             && $amount <= self::MAX_AMOUNT
             && $startDate !== ''
@@ -193,6 +194,7 @@ class RubroService
             $rubroId !== false && (int) $rubroId > 0
             && $categoryId !== false && (int) $categoryId > 0
             && $name !== ''
+            && mb_strlen($name, 'UTF-8') <= 50
             && $amount >= 0
             && $amount <= self::MAX_AMOUNT
             && $startDate !== ''
