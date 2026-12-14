@@ -117,17 +117,18 @@ class TransactionController extends Controller
 
         return [
             'rubros' => $this->transactionModel->getRubrosForSelect($uid),
+            'csrf'   => Csrf::token(),
         ];
     }
 
     /**
-     * Valida monto/tipo, instancia `Ingreso` o `Gasto`, registra el movimiento
+     * Valida CSRF, monto/tipo, instancia `Ingreso` o `Gasto`, registra el movimiento
      * y agrega parámetros de alerta si el gasto supera el 80 % o 100 % del presupuesto.
      *
      * Ruta/Acción: `POST controllers/transactionsController.php?action=store`.
-     * Validaciones: exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}), método HTTP POST
-     * y validación de entidad (`id_rubro > 0`, `tipo` válido, `0 < monto <= MAX_MONTO`, fecha y descripción <= 255)
-     * mediante {@see buildValidatedMovement()}.
+     * Validaciones: exige usuario autenticado (`$userId` o {@see Auth::requireAuth()}), método HTTP POST,
+     * token CSRF mediante {@see verifyCsrf()} y validación de entidad (`id_rubro > 0`, `tipo` válido,
+     * `0 < monto <= MAX_MONTO`, fecha y descripción <= 255) mediante {@see buildValidatedMovement()}.
      * Responsabilidades: persiste el movimiento con {@see TransactionModel::create()} y redirige con resultado y alertas.
      *
      * @param ?int $userId ID del usuario autenticado (opcional).
@@ -139,6 +140,10 @@ class TransactionController extends Controller
 
         if (!$this->isPost()) {
             $this->redirect('views/transactions/index.php');
+        }
+
+        if (!$this->verifyCsrf()) {
+            $this->redirect('views/transactions/index.php?error=' . urlencode('La sesión del formulario expiró. Recarga la página e inténtalo de nuevo.'));
         }
 
         $idRubro     = (int) ($_POST['id_rubro'] ?? 0);

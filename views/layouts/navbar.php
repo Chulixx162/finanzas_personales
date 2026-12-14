@@ -1,14 +1,13 @@
 <?php
 
 
+require_once __DIR__ . '/../../bootstrap.php';
 require_once __DIR__ . '/../../config/session.php';
 iniciar_sesion_segura();
 
 $base     = app_base();   // prefijo de la app en la URL ('/' o '/subcarpeta/'), ver config/app.php
 $active   = $active ?? '';
 $logueado = isset($_SESSION['user_id']);
-
-$active = $active ?? '';
 
 $h = fn($texto) => htmlspecialchars(
     (string) $texto,
@@ -63,7 +62,6 @@ $logoDestino = $logueado
             </span>
 
             <span class="brand-name">Finanzas</span>
-        </a>
         </a>
 
         <button class="nav-toggle"
@@ -143,6 +141,7 @@ $logoDestino = $logueado
                         </span>
                     </span>
                     <form id="logout-form" action="<?= $h($base) ?>controllers/logoutController.php" method="POST" style="display: inline;">
+                        <?= \App\Core\Csrf::inputField() ?>
                         <button type="submit" class="btn btn-sm btn-ghost">Cerrar sesión</button>
                     </form>
                 <?php else: ?>

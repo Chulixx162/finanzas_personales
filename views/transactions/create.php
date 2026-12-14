@@ -41,6 +41,7 @@ $h = fn($texto) => htmlspecialchars((string) $texto, ENT_QUOTES, 'UTF-8');
                 </div>
             <?php else: ?>
                 <form action="../../controllers/transactionsController.php?action=store" method="POST" id="createMovimientoForm">
+                    <input type="hidden" name="csrf_token" value="<?= $h($csrf) ?>">
 
                     <div class="form-group">
                         <label for="tipo">Tipo de Movimiento:</label>

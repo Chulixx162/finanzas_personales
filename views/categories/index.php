@@ -82,11 +82,15 @@ $h    = $h ?? static fn($texto): string => htmlspecialchars((string) $texto, ENT
                                         class="btn-action btn-edit" title="Editar">
                                         Editar
                                     </a>
-                                    <a href="../../controllers/categoriesController.php?action=delete&id=<?= urlencode($cat['id']) ?>"
-                                        class="btn-action btn-delete"
-                                        data-name="<?= htmlspecialchars($cat['nombre']) ?>" title="Eliminar">
-                                        Eliminar
-                                    </a>
+                                    <form action="../../controllers/categoriesController.php?action=delete" method="POST" class="delete-form">
+                                        <?= \App\Core\Csrf::inputField() ?>
+                                        <input type="hidden" name="id" value="<?= (int) $cat['id'] ?>">
+                                        <button type="submit"
+                                            class="btn-action btn-delete"
+                                            data-name="<?= htmlspecialchars($cat['nombre']) ?>" title="Eliminar">
+                                            Eliminar
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

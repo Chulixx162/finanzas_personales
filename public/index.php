@@ -2,6 +2,7 @@
 // public/index.php
 // Página de inicio. Visible para visitantes y para usuarios con sesión.
 
+require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../config/session.php';
 iniciar_sesion_segura();
 
@@ -200,6 +201,7 @@ if ($logueado) {
 
                         </span>
                         <form id="logout-form" action="<?= $h($base) ?>controllers/logoutController.php" method="POST" style="display: inline;">
+                            <?= \App\Core\Csrf::inputField() ?>
                             <button type="submit" class="btn btn-sm btn-ghost">Cerrar sesión</button>
                         </form>
                     <?php else: ?>
