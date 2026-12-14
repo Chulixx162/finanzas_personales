@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Services\AuthService;
+use Throwable;
+
 /**
  * Gestión de autenticación de usuarios y protección de rutas privadas.
  */
@@ -92,12 +95,49 @@ class Auth
     }
 
     /**
+     * Si no hay sesión activa ni acaba de expirar, intenta restaurarla con la cookie Recordarme.
+     */
+    public static function restoreRememberedSession(?AuthService $authService = null): bool
+    {
+        if (
+            self::check() ||
+            (bool) Session::get('sesion_expirada', false) ||
+            empty($_COOKIE[AuthService::REMEMBER_COOKIE])
+        ) {
+            return false;
+        }
+
+        try {
+            $service = $authService ?? new AuthService();
+            $user    = $service->authenticateRememberCookie();
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        if (!$user || empty($user['id_usuario'])) {
+            return false;
+        }
+
+        self::login(
+            (int) $user['id_usuario'],
+            (string) ($user['nombre'] ?? ''),
+            (string) ($user['correo'] ?? '')
+        );
+
+        return true;
+    }
+
+    /**
      * Exige un usuario autenticado; si no existe, ejecuta el callback o redirige.
      */
     public static function requireAuth(?callable $onUnauthenticated = null): int
     {
         Session::start();
         Session::sendPrivateHeaders();
+
+        if (!self::check()) {
+            self::restoreRememberedSession();
+        }
 
         if (!self::check()) {
             $expired = self::consumeExpiredFlag();

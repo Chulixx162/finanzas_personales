@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+/storage/app.key
 
 # Dependencias (se reinstalan con: composer install)
 /vendor/
