@@ -175,9 +175,14 @@ class BudgetHistoryService
             $mesesDisponibles[] = date('Y-m');
         }
 
-        $periodoSeleccionado = ($selectedPeriod !== null && $selectedPeriod !== '')
-            ? $selectedPeriod
+        $ultimoMesConMovs    = $this->model->getLatestMonthWithMovements($userId);
+        $periodoPorDefecto   = ($ultimoMesConMovs !== null && in_array($ultimoMesConMovs, $mesesDisponibles, true))
+            ? $ultimoMesConMovs
             : $mesesDisponibles[0];
+
+        $periodoSeleccionado = ($selectedPeriod !== null && $selectedPeriod !== '' && in_array($selectedPeriod, $mesesDisponibles, true))
+            ? $selectedPeriod
+            : $periodoPorDefecto;
 
         $reporteMensual = $this->model->getMonthlyFinancialReport($userId, $periodoSeleccionado);
 

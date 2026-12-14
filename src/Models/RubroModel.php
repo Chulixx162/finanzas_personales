@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use DateTimeImmutable;
 use Throwable;
 
 /**
@@ -14,15 +15,21 @@ use Throwable;
 class RubroModel extends BaseModel
 {
     /**
-     * Lista todos los rubros del usuario con su categoría y totales acumulados de ingresos y gastos.
+     * Lista todos los rubros del usuario con su categoría y totales mensuales de ingresos y gastos
+     * dentro de la vigencia de cada rubro.
      *
      * Consulta las tablas `rubros`, `categorias` y `movimientos`.
      *
-     * @param int $userId Identificador del usuario propietario.
+     * @param int                    $userId Identificador del usuario propietario.
+     * @param DateTimeImmutable|null $today  Fecha de referencia opcional para determinar el mes actual.
      * @return array<int, array<string, mixed>> Lista de rubros ordenados por categoría y nombre.
      */
-    public function findAllByUser(int $userId): array
+    public function findAllByUser(int $userId, ?DateTimeImmutable $today = null): array
     {
+        $now        = $today ?? new DateTimeImmutable('today');
+        $monthStart = $now->modify('first day of this month')->format('Y-m-d');
+        $monthEnd   = $now->modify('first day of next month')->format('Y-m-d');
+
         $sql = "
             SELECT
                 r.id_rubro,
@@ -32,8 +39,18 @@ class RubroModel extends BaseModel
                 r.fecha_fin,
                 c.id_categoria,
                 c.nombre AS categoria,
-                COALESCE(SUM(CASE WHEN m.tipo = 'ingreso' THEN m.monto ELSE 0 END), 0) AS total_ingresos,
-                COALESCE(SUM(CASE WHEN m.tipo = 'gasto' THEN m.monto ELSE 0 END), 0) AS total_gastos
+                COALESCE(SUM(CASE
+                    WHEN m.tipo = 'ingreso'
+                     AND m.fecha >= ?
+                     AND m.fecha < ?
+                     AND DATE(m.fecha) BETWEEN r.fecha_inicio AND r.fecha_fin
+                    THEN m.monto ELSE 0 END), 0) AS total_ingresos,
+                COALESCE(SUM(CASE
+                    WHEN m.tipo = 'gasto'
+                     AND m.fecha >= ?
+                     AND m.fecha < ?
+                     AND DATE(m.fecha) BETWEEN r.fecha_inicio AND r.fecha_fin
+                    THEN m.monto ELSE 0 END), 0) AS total_gastos
             FROM rubros r
             INNER JOIN categorias c ON c.id_categoria = r.id_categoria
             LEFT JOIN movimientos m ON m.id_rubro = r.id_rubro
@@ -50,7 +67,7 @@ class RubroModel extends BaseModel
         ";
 
         try {
-            return $this->query($sql, [$userId]);
+            return $this->query($sql, [$monthStart, $monthEnd, $monthStart, $monthEnd, $userId]);
         } catch (Throwable $e) {
             return [];
         }

@@ -127,21 +127,24 @@
         const categorias = datos.categorias.labels;
         const valores = datos.categorias.valores;
 
+        const tieneGastos = valores.length > 0;
         new Chart(canvasCategorias, {
             type: 'doughnut',
             data: {
-                labels: categorias.length ? categorias : ['Sin gastos'],
+                labels: tieneGastos ? categorias : ['Sin gastos este mes'],
                 datasets: [{
-                    data: valores.length ? valores : [1],
-                    backgroundColor: [
-                        colores.principal,
-                        colores.dorado,
-                        colores.oscuro,
-                        colores.exito,
-                        colores.peligro,
-                        '#8b78c6',
-                        '#4e9da6',
-                    ],
+                    data: tieneGastos ? valores : [1],
+                    backgroundColor: tieneGastos
+                        ? [
+                            colores.principal,
+                            colores.dorado,
+                            colores.oscuro,
+                            colores.exito,
+                            colores.peligro,
+                            '#8b78c6',
+                            '#4e9da6',
+                        ]
+                        : ['#e2e8f0'],
                     borderWidth: 2,
                 }],
             },

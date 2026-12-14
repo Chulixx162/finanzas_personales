@@ -29,7 +29,7 @@ $balanceNeto = $totalIngresos - $totalGastos;
 
 // CÁLCULO SOLO PARA VISTA: Diferencia entre Presupuesto y Gastos (no toca base de datos)
 $presupuesto = isset($presupuestoActual) && $presupuestoActual !== null ? (float) $presupuestoActual : null;
-$presupuestoRestante = $presupuesto !== null ? ($presupuesto + $totalIngresos - $totalGastos) : null;
+$presupuestoRestante = $presupuesto !== null ? ($presupuesto - $totalGastos) : null;
 
 // Preparación de datos JSON seguros para incrustar en <script> (evita XSS almacenado)
 $jsonSeguro = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;

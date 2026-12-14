@@ -22,6 +22,7 @@ class DashboardModel extends BaseModel
      */
     private const ALLOWED_PROCEDURES = [
         'sp_dashboard_resumen',
+        'sp_dashboard_movimientos_recientes',
         'sp_dashboard_balance_mensual',
         'sp_dashboard_gastos_categoria',
         'sp_dashboard_presupuesto_categoria',
@@ -101,39 +102,20 @@ class DashboardModel extends BaseModel
     }
 
     /**
-     * Obtiene los movimientos recientes del usuario en el periodo indicado (fecha final exclusiva).
+     * Obtiene los últimos movimientos registrados del usuario (de cualquier fecha) con límite.
      *
-     * Consulta las tablas `movimientos`, `rubros` y `categorias`.
+     * Invoca el procedimiento almacenado `sp_dashboard_movimientos_recientes`.
      *
      * @param int $userId Identificador del usuario.
-     * @param string $start Fecha de inicio inclusiva (`YYYY-MM-DD`).
-     * @param string $end Fecha de fin exclusiva (`YYYY-MM-DD`).
+     * @param int $limit  Cantidad máxima de movimientos recientes a devolver (por defecto 10).
      * @return array<int, array{0: string, 1: string, 2: string, 3: string, 4: float}> Lista indexada de movimientos `[fecha, descripcion, categoria, tipo, monto]`.
      */
-    public function getRecentMovements(int $userId, string $start, string $end): array
+    public function getRecentMovements(int $userId, int $limit = 10): array
     {
-        $sql = "
-            SELECT
-                DATE_FORMAT(m.fecha, '%d/%m/%Y') AS fecha,
-                COALESCE(m.descripcion, r.nombre) AS descripcion,
-                c.nombre AS categoria,
-                m.tipo,
-                m.monto
-            FROM movimientos m
-            INNER JOIN rubros r
-                ON r.id_rubro = m.id_rubro
-            INNER JOIN categorias c
-                ON c.id_categoria = r.id_categoria
-            WHERE c.id_usuario = ?
-              AND m.fecha >= ?
-              AND m.fecha < ?
-            ORDER BY
-                m.fecha DESC,
-                m.id_movimiento DESC
-        ";
+        $safeLimit = max(1, min(100, $limit));
 
         try {
-            $rows = $this->query($sql, [$userId, $start, $end]);
+            $rows = $this->callProcedure('sp_dashboard_movimientos_recientes', [$userId, $safeLimit]);
 
             return array_map(static fn(array $row): array => [
                 (string) $row['fecha'],
