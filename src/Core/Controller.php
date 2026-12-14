@@ -66,9 +66,9 @@ abstract class Controller
      * @param string $path Ruta interna de destino.
      * @param array<string, scalar> $query Parámetros opcionales de cadena de consulta.
      * @param int $statusCode Código de estado HTTP de redirección.
-     * @return void
+     * @return never
      */
-    protected function redirect(string $path, array $query = [], int $statusCode = 302): void
+    protected function redirect(string $path, array $query = [], int $statusCode = 302): never
     {
         if (function_exists('redirigir')) {
             redirigir($path, $query, $statusCode);
