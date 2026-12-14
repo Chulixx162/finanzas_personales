@@ -35,7 +35,8 @@ Este documento consolida el **Log de Defectos y Registro de Errores de Software 
 
 Cada registro sigue la estructura normalizada del **sección 7.4 del PAC**, detallando la severidad, el procedimiento de reproducción, la falla obtenida, el comportamiento esperado, la solución técnica implementada en el stack tecnológico (**PHP estructurado en la versión anterior y PHP orientado a objetos con autoload PSR-4 tras la migración, MySQL/PDO, HTML5 y CSS3 en Laragon**) y su correspondiente estado de verificación.
 
-##
+
+> **Nota histórica:** Los registros DEF-001 a DEF-010 documentan hallazgos de ciclos anteriores (incluyendo nombres de tablas y fragmentos previos a la unificación en 6 tablas con PDO y arquitectura POO en \src/\). Se conservan como evidencia histórica de trazabilidad del PAC.
 
 ## 1. Registro Consolidado de Defectos y Errores (Bug Log)
 ### DEF-001: Inconsistencia documental en la estructura del modelo de datos
@@ -74,17 +75,18 @@ Cada registro sigue la estructura normalizada del **sección 7.4 del PAC**, deta
 
   1.  Autenticarse como usuario registrado y crear un presupuesto de \$1.000.000.
 
-  2.  Asignar la categoría "Alimentación" y crear los rubros "Mercado" ($250.000)y"Restaurantes"($<!-- -->150.000). Total asignado: \$400.000.
+  2.  Asignar la categoría "Alimentación" y crear los rubros "Mercado" ($250.000) y "Restaurantes" ($150.000). Total asignado: \$400.000.
 
   3.  Intentar agregar un nuevo rubro por \$700.000 (suma total deseada = \$1.100.000).
 
 - **Resultado obtenido:** El sistema guardaba el registro en la tabla rubros o provocaba saldos negativos sin control en la interfaz.
 
-- **Resultado esperado:** El servidor debe validar la suma total antes de insertar o editar, rechazando la acción si supera el monto del presupuesto y mostrando el mensaje: *"La suma de los rubros (*$1.100.000)superaelmontototaldelpresupuesto($*1.000.000) por \$100.000"*.
+- **Resultado esperado:** El servidor debe validar la suma total antes de insertar o editar, rechazando la acción si supera el monto del presupuesto y mostrando el mensaje: *"La suma de los rubros ($1.100.000) supera el monto total del presupuesto ($1.000.000) por \$100.000"*.
 
 - **Solución Técnica Aplicada (Backend PHP):**
 
-****// Validación en el servidor previa al INSERT / UPDATE en rubros
+```text
+// Validación en el servidor previa al INSERT / UPDATE en rubros
 
 \$presupuesto_id = (int)\$\_POST\['presupuesto_id'\];
 
@@ -122,7 +124,7 @@ if ((\$actual + \$monto_nuevo_rubro) \> \$presupuesto\['monto_total'\]) {
 
 }
 
-- 
+```
   > **Estado:** Corregido / Verificado
 
 ### DEF-003: Vulnerabilidad IDOR (Insecure Direct Object Reference) en la manipulación de registros de otros usuarios
@@ -146,7 +148,8 @@ if ((\$actual + \$monto_nuevo_rubro) \> \$presupuesto\['monto_total'\]) {
 
 - **Solución Técnica Aplicada (Backend SQL):**
 
-****// Forzar la validación de la sesión del usuario en todas las consultas de modificación/eliminación
+```text
+// Forzar la validación de la sesión del usuario en todas las consultas de modificación/eliminación
 
 \$movimiento_id = (int)\$\_GET\['id'\];
 
@@ -164,7 +167,7 @@ exit("Acceso denegado o el registro no existe.");
 
 }
 
-- 
+```
   > **Estado:** Corregido / Cerrado
 
 ### DEF-004: Fallo de Integridad Referencial al eliminar un rubro asociado a movimientos
@@ -188,7 +191,8 @@ exit("Acceso denegado o el registro no existe.");
 
 - **Solución Técnica Aplicada (DDL SQL):**
 
-****-- Configurar adecuadamente la regla de llave foránea en MySQL
+```text
+-- Configurar adecuadamente la regla de llave foránea en MySQL
 
 ALTER TABLE movimientos
 
@@ -204,7 +208,7 @@ ON DELETE SET NULL
 
 ON UPDATE CASCADE;
 
-- 
+```
   > **Estado:** Corregido / Verificado
 
 ### DEF-005: Control ineficiente del tiempo de expiración de sesión
@@ -230,7 +234,8 @@ ON UPDATE CASCADE;
 
 - **Solución Técnica Aplicada (Controlador PHP):**
 
-****session_start();
+```text
+session_start();
 
 \$inactividad = 1800; // 30 minutos expresados en segundos
 
@@ -254,7 +259,7 @@ exit();
 
 \$\_SESSION\['ultimo_acceso'\] = time();
 
-- 
+```
   > **Estado:** Corregido / Cerrado
 
 ### DEF-006: Exposición de detalles técnicos y credenciales por fallo de conexión a BD
@@ -278,7 +283,8 @@ exit();
 
 - **Solución Técnica Aplicada (PHP / PDO):**
 
-****// conexion.php
+```text
+// conexion.php
 
 \$host = 'localhost';
 
@@ -318,7 +324,7 @@ exit();
 
 }
 
-- 
+```
   > **Estado:** Corregido / Verificado
 
 ### DEF-007: Bucles de redirección y rutas rotas tras la pérdida de sesión
@@ -342,7 +348,8 @@ exit();
 
 - **Solución Técnica Aplicada (PHP):**
 
-****// Definición de ruta base del sistema
+```text
+// Definición de ruta base del sistema
 
 define('BASE_URL', '/sistema_finanzas/');
 
@@ -356,7 +363,7 @@ exit();
 
 }
 
-- 
+```
   > **Estado:** Corregido / Cerrado
 
 ### DEF-008: Ausencia de parámetros GET en enlaces de edición y eliminación (Direccionamiento)
@@ -380,13 +387,15 @@ exit();
 
 - **Solución Técnica Aplicada (HTML / PHP):**
 
-****\<!-- Enlace de edición en la vista de listado --\>
+```text
+\<!-- Enlace de edición en la vista de listado --\>
 
 \<a href="editar_movimiento.php?id=\<?php echo (int)\$movimiento\['id'\]; ?\>" class="btn-editar"\>Editar\</a\>
 
-
+```
 
-// Validación en el archivo receptor editar_movimiento.php
+```text
+// Validación en el archivo receptor editar_movimiento.php
 
 if (!isset(\$\_GET\['id'\]) \|\| !is_numeric(\$\_GET\['id'\])) {
 
@@ -398,7 +407,7 @@ exit();
 
 \$id_movimiento = (int)\$\_GET\['id'\];
 
-- 
+```
   > **Estado:** Corregido / Verificado
 
 ### DEF-009: Conflictos de integración de código al ejecutar Git Pull entre integrantes
@@ -422,7 +431,8 @@ exit();
 
 - **Solución Aplicada (Procedimiento Git):**
 
-****\# 1. Identificar archivos en conflicto
+```text
+\# 1. Identificar archivos en conflicto
 
 git status
 
@@ -436,7 +446,7 @@ git commit -m "Fix: Resolución de conflictos de merge en el módulo correspondi
 
 git push origin \<rama_trabajo\>
 
-- 
+```
   > **Estado:** Corregido / Verificado
 
 ### DEF-010: Conflictos de puertos en Laragon (Apache 80/443 y MySQL 3306) impiden iniciar el servidor
@@ -460,7 +470,8 @@ git push origin \<rama_trabajo\>
 
 - **Solución Técnica Aplicada (Diagnóstico y Reconfiguración de Entorno):**
 
-****\# Opcion A: Diagnóstico mediante Consola/CMD en Windows para identificar el PID del proceso en conflicto
+```text
+\# Opcion A: Diagnóstico mediante Consola/CMD en Windows para identificar el PID del proceso en conflicto
 
 netstat -ano \| findstr :3306
 
@@ -470,9 +481,10 @@ netstat -ano \| findstr :80
 
 taskkill /PID \<PID_NUMERO\> /F
 
-
+```
 
-// Opción B: Si se cambia el puerto de MySQL en Laragon a 3307, actualizar la cadena DSN en conexion.php:
+```text
+// Opción B: Si se cambia el puerto de MySQL en Laragon a 3307, actualizar la cadena DSN en conexion.php:
 
 \$host = '127.0.0.1';
 
@@ -488,10 +500,9 @@ taskkill /PID \<PID_NUMERO\> /F
 
 \$pdo = new PDO(\$dsn, \$user, \$pass, \$options);
 
-- 
+```
   > **Estado:** Corregido / Verificado
 
-##
 
 ## 2. Tabla Resumen Ejecutiva de Defectos (Bug Log)
 | **ID Defecto** | **Módulo / Requisito**     | **Severidad** | **Descripción Resumida**                                                           | **Estado** |
@@ -507,7 +518,6 @@ taskkill /PID \<PID_NUMERO\> /F
 | **DEF-009**    | Git / PAC Sección 3.3      | Media         | Marcadores de conflicto en archivos PHP tras ejecuciones de Git Pull/Merge.        | Verificado |
 | **DEF-010**    | Entorno / RNF-18           | Alta          | Bloqueo de puertos (80 y 3306) en Laragon por servicios externos.                  | Verificado |
 
-##
 
 ## 3. Sugerencias Técnicas y Recomendaciones para el Equipo
 Para garantizar que el sistema cumpla con las metas de calidad estipuladas en el PAC (cobertura del 100% de los 81 casos de prueba y 0 defectos críticos/altos abiertos para la entrega), se establecen los siguientes lineamientos:

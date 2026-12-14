@@ -4,8 +4,8 @@
 #   phpMyAdmin: docker compose --profile tools up   ->  http://localhost:8081
 #
 # - El código se monta desde esta carpeta: guardas y recargas.
-# - La base se crea sola la primera vez con database/schema.sql (incluye datos
-#   de prueba). Para volver a empezar de cero:  docker compose down -v
+# - La base se crea sola la primera vez con database/schema.sql (estructura limpia:
+#   tablas, vista, procedimientos y triggers). Para volver a empezar de cero:  docker compose down -v
 # - Las credenciales de abajo son SOLO para desarrollo.
 # ============================================================
 name: finanzas-personales
